@@ -1,0 +1,8 @@
+{
+  "version": "20261211-224036591Z",
+  "updatedAt": "2026-12-11T22:40:36.591Z",
+  "urls": {
+    "moves": "https://remiremi-git-pokemontracker.vercel.app/pokemon-tabletop/versions/20261211-224036591Z/moves.json",
+    "abilities": "https://remiremi-git-pokemontracker.vercel.app/pokemon-tabletop/versions/20261211-224036591Z/abilities.json"
+  }
+}

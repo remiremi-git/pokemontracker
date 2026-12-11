@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
+import { queryAllDatabasePages } from "../../../packages/notion-sync/src/notion-client";
+import { createCatalogReader } from "../../../lib/catalogReader";
 
 const NOTION_TOKEN = process.env.NOTION_API_KEY;
 const DATABASE_ID = "1d9e9a6e585480a2bc2bc027f69e43c7";
-
-let cachedNatures: any[] | null = null;
-let lastUpdated: number | null = null;
 
 function titleToPlainText(title: any[]): string {
   if (!Array.isArray(title)) return "";
@@ -34,38 +33,7 @@ function extractStatName(prop: any): string | null {
 }
 
 async function fetchAllNaturesFromNotion() {
-  let results: any[] = [];
-  let hasMore = true;
-  let cursor: string | null = null;
-
-  while (hasMore) {
-    const body: any = cursor ? { start_cursor: cursor } : {};
-
-    const res = await fetch(
-      `https://api.notion.com/v1/databases/${DATABASE_ID}/query`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${NOTION_TOKEN}`,
-          "Notion-Version": "2022-06-28",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      }
-    );
-
-    const data = await res.json();
-
-    if (!data.results) {
-      return [];
-    }
-
-    results = results.concat(data.results);
-
-    hasMore = data.has_more;
-    cursor = data.next_cursor;
-  }
-
+  const results = await queryAllDatabasePages(DATABASE_ID, { notionToken: NOTION_TOKEN ?? "" });
   return results.map((page: any) => {
     const props = page.properties ?? {};
     const name = titleToPlainText(props["Name"]?.title ?? []) || getTitleFromProperties(props);
@@ -80,20 +48,14 @@ async function fetchAllNaturesFromNotion() {
   });
 }
 
-export async function GET() {
-  try {
-    if (!cachedNatures) {
-      cachedNatures = await fetchAllNaturesFromNotion();
-      lastUpdated = Date.now();
-    }
-  } catch {
-    cachedNatures = cachedNatures ?? [];
-  }
+const read = createCatalogReader(fetchAllNaturesFromNotion, { items: [], updatedAt: 0 });
 
+export async function GET() {
+  const { items, updatedAt, source } = await read();
   return NextResponse.json({
-    updatedAt: lastUpdated,
-    count: cachedNatures.length,
-    natures: cachedNatures,
-    unavailable: cachedNatures.length === 0 && lastUpdated === null,
+    updatedAt: updatedAt || null,
+    count: items.length,
+    natures: items,
+    unavailable: source === "bundled",
   });
 }

@@ -32,8 +32,10 @@ import {
 import { useCampaignPersistence } from "@/lib/persistence/useCampaignPersistence";
 import CampaignPickerModal from "@/components/CampaignPickerModal";
 import POKEMON_DATA from "@/data/pokemon_stats_genV.json";
-import computeDerivedStats from "@/lib/computeDerivedStats";
-import { applyNatureToBaseStats, buildNatureMap } from "@/lib/natureUtils";
+import { buildNatureMap } from "@/lib/natureUtils";
+import { mergeNotionRoster } from "@/lib/mergeNotionRoster";
+import { normalizeNotionId } from "../packages/notion-sync/src/normalize";
+import type { RosterRecord } from "../packages/notion-sync/src/roster";
 
 type Trainer = {
   id: string;
@@ -144,7 +146,6 @@ export default function InitiativeTracker() {
     return map;
   }, []);
 
-  const normalizeNotionId = (id: string) => id.replace(/-/g, "").trim().toLowerCase();
 
   const createLocalUid = () => {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -175,30 +176,6 @@ export default function InitiativeTracker() {
     if (pokemonByName.has(name)) return name;
     const trimmed = name.replace(/ \d+$/, "");
     return pokemonByName.has(trimmed) ? trimmed : null;
-  };
-
-  const getNotionTextValue = (value?: unknown) =>
-    typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-
-  const getDefinedBaseStatOverrides = (baseStats?: any) => {
-    const next: Record<string, number> = {};
-    if (!baseStats || typeof baseStats !== "object") return next;
-
-    for (const key of [
-      "baseHP",
-      "baseAttack",
-      "baseDefense",
-      "baseSpAttack",
-      "baseSpDefense",
-      "baseSpeed",
-    ]) {
-      const value = baseStats[key];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        next[key] = value;
-      }
-    }
-
-    return next;
   };
 
   const backfillHeightWeight = (list: any[]) =>
@@ -974,159 +951,42 @@ export default function InitiativeTracker() {
     });
   }
 
-  function computeTotalsForSync(mon: any, natureMap?: Map<string, any>) {
-    const level = mon.level ?? 1;
-    const rawBase = mon.baseStats ?? {};
-    const baseStats = {
-      baseHP: Number.isFinite(rawBase.baseHP) ? rawBase.baseHP : 10,
-      baseAttack: Number.isFinite(rawBase.baseAttack) ? rawBase.baseAttack : 10,
-      baseDefense: Number.isFinite(rawBase.baseDefense) ? rawBase.baseDefense : 10,
-      baseSpAttack: Number.isFinite(rawBase.baseSpAttack) ? rawBase.baseSpAttack : 10,
-      baseSpDefense: Number.isFinite(rawBase.baseSpDefense) ? rawBase.baseSpDefense : 10,
-      baseSpeed: Number.isFinite(rawBase.baseSpeed) ? rawBase.baseSpeed : 10,
-    };
-    const adjustedBase = applyNatureToBaseStats(baseStats, mon.nature, natureMap);
-    const derived = computeDerivedStats({ level, ...adjustedBase });
-    const isBoss = !!mon.isBoss;
-    const isMinion = !!mon.isMinion;
+  async function syncFromNotion(): Promise<string> {
+    const campaignId = campaign.getActiveCampaignId();
+    const trainerNotionIds = trainers.flatMap((trainer) =>
+      trainer.notionId?.trim() ? [normalizeNotionId(trainer.notionId)] : [],
+    );
+    if (!trainerNotionIds.length) throw new Error("Link a trainer to Notion before syncing.");
 
-    let maxHP = derived.maxHP ?? 1;
-    if (isBoss) maxHP *= 2;
-    if (isMinion) maxHP *= 3;
-
-    const priorHP = mon.totalStats?.HP ?? maxHP;
-    const maxPP = level + 15;
-    const priorPP = mon.totalStats?.PP ?? maxPP;
-
-    return {
-      ...derived,
-      maxHP,
-      HP: Math.min(priorHP, maxHP),
-      maxPP,
-      PP: Math.min(priorPP, maxPP),
-    };
-  }
-
-  async function syncFromNotion() {
-    let natureMap: Map<string, any> | undefined = undefined;
-    try {
-      const res = await fetch("/api/all-natures", { method: "GET" });
-      if (res.ok) {
-        const data = await res.json();
-        natureMap = buildNatureMap(Array.isArray(data?.natures) ? data.natures : []);
-      }
-    } catch {
-      // ignore nature fetch errors; sync still works without nature adjustments
-    }
-    const trainerNotionIds = trainers
-      .map((t) => (t.notionId ?? "").trim())
-      .filter((id) => id.length > 0)
-      .map(normalizeNotionId);
-
-    if (trainerNotionIds.length === 0) return;
-
-    const res = await fetch("/api/sync-pokemon", {
+    const response = await fetch("/api/sync-pokemon", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ trainerNotionIds }),
     });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.pokemon)) {
+      throw new Error(data?.error ?? "The sync failed. Your roster was kept.");
+    }
+    const records: RosterRecord[] = data.pokemon;
+    if (!records.length) return "No Pokémon found for the linked trainers.";
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(text || "Failed to sync from Notion");
+    let natureMap: ReturnType<typeof buildNatureMap> | undefined;
+    if (records.some((record) => record.nature)) {
+      const natures = await fetch("/api/all-natures").then((res) => res.ok ? res.json() : null).catch(() => null);
+      if (!Array.isArray(natures?.natures) || !natures.natures.length) {
+        throw new Error("Notion nature data was unavailable. Your roster was kept.");
+      }
+      natureMap = buildNatureMap(natures.natures);
     }
 
-    const data = await res.json();
-    const records = Array.isArray(data?.pokemon) ? data.pokemon : [];
-
-    const trainerIdByNotionId = new Map(
-      trainers
-        .filter((t) => (t.notionId ?? "").trim().length > 0)
-        .map((t) => [normalizeNotionId(String(t.notionId)), t.id])
+    if (campaign.getActiveCampaignId() !== campaignId) {
+      throw new Error("The campaign changed during sync. Sync again in the intended campaign.");
+    }
+    setAppState((previous) => campaign.getActiveCampaignId() === campaignId
+      ? mergeNotionRoster(previous, records, (name) => pokemonByName.get(name), getSpeciesName, natureMap)
+      : previous,
     );
-
-    setAppState((prev) => {
-      const nextCombatants = [...prev.combatants];
-      const nextNoncombatants = [...prev.noncombatants];
-
-      const combatantIndexByNotionId = new Map<string, number>();
-      const noncombatantIndexByNotionId = new Map<string, number>();
-
-      nextCombatants.forEach((m, i) => {
-        const id = m?.notionId ? normalizeNotionId(String(m.notionId)) : "";
-        if (id) combatantIndexByNotionId.set(id, i);
-      });
-      nextNoncombatants.forEach((m, i) => {
-        const id = m?.notionId ? normalizeNotionId(String(m.notionId)) : "";
-        if (id) noncombatantIndexByNotionId.set(id, i);
-      });
-
-      for (const rec of records) {
-        const trainerId = trainerIdByNotionId.get(
-          normalizeNotionId(String(rec.trainerNotionId ?? ""))
-        );
-        if (!trainerId) continue;
-
-        const recNotionId = rec?.notionId ? normalizeNotionId(String(rec.notionId)) : "";
-        if (!recNotionId) continue;
-
-        const combatantIndex = combatantIndexByNotionId.get(recNotionId);
-        const noncombatantIndex = noncombatantIndexByNotionId.get(recNotionId);
-
-        const existing =
-          typeof combatantIndex === "number"
-            ? nextCombatants[combatantIndex]
-            : typeof noncombatantIndex === "number"
-            ? nextNoncombatants[noncombatantIndex]
-            : null;
-
-        const speciesName =
-          getNotionTextValue(rec.speciesName) ??
-          getNotionTextValue(existing?.speciesName) ??
-          getSpeciesName(rec.name) ??
-          getSpeciesName(existing?.name) ??
-          null;
-        const speciesLookupName = getSpeciesName(speciesName ?? undefined);
-        const speciesData = speciesLookupName ? pokemonByName.get(speciesLookupName) : null;
-
-        const mergedBaseStats = {
-          ...getDefinedBaseStatOverrides(existing?.baseStats),
-          ...getDefinedBaseStatOverrides(rec.baseStats),
-        };
-        const merged = {
-          ...existing,
-          notionId: rec.notionId,
-          trainerId,
-          name: rec.name ?? existing?.name,
-          level: rec.level ?? existing?.level,
-          baseStats: mergedBaseStats,
-          ability: rec.ability ?? existing?.ability ?? null,
-          moves: rec.moves ?? existing?.moves ?? [],
-          nature: rec.nature ?? existing?.nature ?? null,
-          speciesName,
-          types: speciesData?.types ?? existing?.types ?? [],
-          height: typeof speciesData?.height === "number" ? speciesData.height : existing?.height,
-          weight: typeof speciesData?.weight === "number" ? speciesData.weight : existing?.weight,
-        };
-
-        const totalStats = computeTotalsForSync(merged, natureMap);
-        const updated = ensureUid({ ...merged, totalStats });
-
-        if (typeof combatantIndex === "number") {
-          nextCombatants[combatantIndex] = updated;
-        } else if (typeof noncombatantIndex === "number") {
-          nextNoncombatants[noncombatantIndex] = updated;
-        } else {
-          nextNoncombatants.push(updated);
-        }
-      }
-
-      return {
-        ...prev,
-        combatants: nextCombatants,
-        noncombatants: nextNoncombatants,
-      };
-    });
+    return records.length + " Pokémon synced.";
   }
 
   function handleAddCombatant(newCombatant: any) {

@@ -1,15 +1,14 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { UploadTarget } from "./publisher";
+import { writeRuntimeFile, type UploadTarget } from "./publisher";
 
 export function createFileSystemUploadTarget(targetDir: string): UploadTarget {
   return {
     async upload(files) {
-      await mkdir(targetDir, { recursive: true });
-
-      await Promise.all(
-        files.map((file) => copyFile(file.localPath, path.join(targetDir, file.name)))
-      );
+      for (const file of files) {
+        const contents = await readFile(file.localPath);
+        await writeRuntimeFile(path.join(targetDir, file.name), contents, file.name === "manifest.json");
+      }
     },
   };
 }

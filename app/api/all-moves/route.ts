@@ -1,59 +1,31 @@
 import { NextResponse } from "next/server";
-import { fetchAllMovesFromNotion, type TrackerMove } from "../../../packages/notion-sync/src";
+import { fetchAllMovesFromNotion } from "../../../packages/notion-sync/src/fetchers";
+import bundled from "../../../public/pokemon-tabletop/moves.json";
+import { createCatalogReader } from "../../../lib/catalogReader";
 
-let cachedMoves: TrackerMove[] | null = null;
-let lastUpdated: number | null = null;
-
-function getNotionConfig() {
-  return {
+const read = createCatalogReader(
+  () => fetchAllMovesFromNotion({
     notionToken: process.env.NOTION_API_KEY ?? "",
     movesDatabaseId: process.env.NOTION_MOVES_DB_ID ?? "",
-  };
+  }),
+  { items: bundled.moves, updatedAt: Date.parse(bundled.updatedAt), version: bundled.version },
+);
+
+async function respond(force = false) {
+  const { items, ...status } = await read(force);
+  return NextResponse.json({
+    ...status,
+    count: items.length,
+    moves: items,
+    unavailable: false,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
-async function refreshMoves() {
-  cachedMoves = await fetchAllMovesFromNotion(getNotionConfig());
-  lastUpdated = Date.now();
-  console.log(`Move list refreshed from Notion. Loaded ${cachedMoves.length} moves.`);
+export function GET() {
+  return respond();
 }
 
 export async function POST(req: Request) {
-  try {
-    const body = await req.json().catch(() => ({}));
-    const forceRefresh = body.forceRefresh ?? false;
-
-    if (!cachedMoves || forceRefresh) {
-      await refreshMoves();
-    }
-  } catch {
-    cachedMoves = cachedMoves ?? [];
-  }
-
-  const moves = cachedMoves ?? [];
-
-  return NextResponse.json({
-    updatedAt: lastUpdated,
-    count: moves.length,
-    moves,
-    unavailable: moves.length === 0 && lastUpdated === null,
-  });
-}
-
-export async function GET() {
-  try {
-    if (!cachedMoves) {
-      await refreshMoves();
-    }
-  } catch {
-    cachedMoves = cachedMoves ?? [];
-  }
-
-  const moves = cachedMoves ?? [];
-
-  return NextResponse.json({
-    updatedAt: lastUpdated,
-    count: moves.length,
-    moves,
-    unavailable: moves.length === 0 && lastUpdated === null,
-  });
+  const body = await req.json().catch(() => null);
+  return respond(body?.forceRefresh === true);
 }

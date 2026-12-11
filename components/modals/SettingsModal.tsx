@@ -2,9 +2,26 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAllMoves } from "@/lib/useAllMoves";
+import { useAllAbilities } from "@/lib/useAllAbilities";
+import type { CatalogSource } from "@/lib/catalogReader";
 import { useModalAnimation } from "./useModalAnimation";
 
 
+
+function catalogStatus(catalog: {
+  loading: boolean;
+  error: boolean;
+  source: CatalogSource | null;
+  updatedAt: number | null;
+  items: unknown[];
+}) {
+  if (catalog.loading) return "Checking…";
+  if (!catalog.source) return "Unavailable. Try again.";
+  const source = { notion: "Live from Notion", cached: "Last successful Notion load", bundled: "Bundled snapshot" };
+  const age = catalog.updatedAt ? new Date(catalog.updatedAt).toLocaleString() : "";
+  const details = [source[catalog.source], catalog.items.length + " records", age].filter(Boolean);
+  return details.join(" · ") + (catalog.error ? " (refresh failed)" : "");
+}
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -29,7 +46,8 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const [localStabMultiplier, setLocalStabMultiplier] = useState(stabMultiplier);
   const [localEffectivityScaling, setLocalEffectivityScaling] = useState(effectivityScaling);
-  const { refreshMoves } = useAllMoves();
+  const moves = useAllMoves();
+  const abilities = useAllAbilities();
   const { shouldRender, state } = useModalAnimation(isOpen);
   if (!shouldRender) return null;
 
@@ -83,9 +101,14 @@ export default function SettingsModal({
         </Button>
       </div>
 
+      <div aria-live="polite" className="mt-4 mb-2 space-y-1 text-xs">
+        <p>Moves: {catalogStatus(moves)}</p>
+        <p>Abilities: {catalogStatus(abilities)}</p>
+      </div>
       <Button
         className="bg-purple-700 hover:bg-purple-800"
-        onClick={refreshMoves}
+        disabled={moves.loading}
+        onClick={() => void moves.refreshMoves()}
       >
         Refresh Moves From Notion
       </Button>

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
+    "check": "npm test && npm run build:publisher && npm run build:extension && node --test tests/extension-refresh.mjs && npm run build",
     "dev": "next dev",
     "dev:turbo": "next dev --turbopack",
     "build": "next build",

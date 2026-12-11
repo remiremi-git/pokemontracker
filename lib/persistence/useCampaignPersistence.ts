@@ -157,6 +157,7 @@ export function useCampaignPersistence<TState>({
   return {
     campaigns,
     activeId,
+    getActiveCampaignId: () => current.current.id,
     isHydrating,
     error: actionError ?? saveError,
     saveError,

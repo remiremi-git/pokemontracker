@@ -1,5 +1,6 @@
 declare const chrome: {
   runtime: {
+    lastError?: { message?: string };
     getURL(path: string): string;
     onInstalled: {
       addListener(callback: () => void): void;

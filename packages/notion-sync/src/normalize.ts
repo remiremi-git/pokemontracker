@@ -17,3 +17,5 @@ export function normalizeLookupName(value: string): string {
 export function makeRuntimeId(name: string): string {
   return normalizeLookupName(name);
 }
+
+export const normalizeNotionId = (id: string) => id.replace(/-/g, "").trim().toLowerCase();

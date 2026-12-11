@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Tracker checks and publishing
+
+Use Node 22. Run `npm ci`, then `npm run check` for the regression suite, publisher and extension builds, and the Next.js production build. GitHub Actions runs the same check. The tests use fixtures and do not need Notion credentials.
+
+- Encounter rules and persistence live in `lib/damageRules.ts`, `lib/getNextTurnOptions.ts`, and `lib/persistence/`.
+- The roster route uses `packages/notion-sync/src/roster.ts` to read linked trainers. `lib/mergeNotionRoster.ts` updates existing participants by Notion ID and preserves encounter progress during battle. An incomplete sync is discarded.
+- Settings shows where moves and abilities came from and when they were loaded. The app can use its bundled reference files if Notion is unavailable.
+- Use `npm run publish:data` with `.env.example` as a configuration reference. Publishing writes both files to `public/pokemon-tabletop/versions/<version>/` before switching `manifest.json`. Publish the manifest and its complete version directory together. Keep prior version directories while consumers can still hold their manifests. The original root catalog files provide the bundled fallback and support older consumers.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

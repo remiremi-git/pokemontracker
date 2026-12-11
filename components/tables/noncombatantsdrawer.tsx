@@ -63,6 +63,7 @@ export default function NoncombatantDrawer(props: any) {
   const trainerFilterRef = useRef(trainerFilter);
   const wasSwappingRef = useRef(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [renamingTrainerId, setRenamingTrainerId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -215,9 +216,10 @@ export default function NoncombatantDrawer(props: any) {
 
   async function handleSync() {
     setSyncError(null);
+    setSyncMessage(null);
     setSyncing(true);
     try {
-      await onSyncFromNotion();
+      setSyncMessage((await onSyncFromNotion()) ?? null);
     } catch (err: any) {
       setSyncError(err?.message ?? "Sync failed");
     } finally {
@@ -384,7 +386,8 @@ export default function NoncombatantDrawer(props: any) {
           >
             Purge Unassigned Pokémon
           </Button>
-          {syncError && <div className="mt-1 text-xs text-red-300">{syncError}</div>}
+          {syncError && <div role="alert" className="mt-1 text-xs text-red-300">{syncError}</div>}
+          {syncMessage && <div role="status" className="mt-1 text-xs">{syncMessage}</div>}
           <input
             type="text"
             className="mt-2 w-full p-2 bg-gray-800 text-white border border-gray-600 rounded"

@@ -19,11 +19,17 @@ const STORAGE_KEYS = {
 };
 
 function storageGet<T extends Record<string, unknown>>(keys: string[]): Promise<Partial<T>> {
-  return new Promise((resolve) => chrome.storage.local.get<T>(keys, resolve));
+  return new Promise((resolve, reject) => chrome.storage.local.get<T>(keys, (items) => {
+    if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+    else resolve(items);
+  }));
 }
 
 function storageSet(items: Record<string, unknown>): Promise<void> {
-  return new Promise((resolve) => chrome.storage.local.set(items, resolve));
+  return new Promise((resolve, reject) => chrome.storage.local.set(items, () => {
+    if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+    else resolve();
+  }));
 }
 
 export async function getCachedRuntimeData(): Promise<CachedRuntimeData> {
