@@ -25,6 +25,26 @@ function safeParse<T>(raw: string | null): T | null {
   }
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readCampaignRecord<TState>(raw: string | null): CampaignRecord<TState> | null {
+  const record = safeParse<CampaignRecord<TState>>(raw);
+  if (!record || typeof record.meta?.name !== "string" || !isObject(record.state)) {
+    return null;
+  }
+
+  // Older saves may omit collections that the tracker can default on load.
+  for (const key of ["combatants", "noncombatants", "trainers", "historyEntries"]) {
+    const entries = record.state[key];
+    if (entries != null && (!Array.isArray(entries) || !entries.every(isObject))) {
+      return null;
+    }
+  }
+  return record;
+}
+
 function readIndex(): CampaignMeta[] {
   if (!isBrowser()) return [];
   const parsed = safeParse<CampaignMeta[]>(localStorage.getItem(INDEX_KEY));
@@ -36,14 +56,38 @@ function writeIndex(index: CampaignMeta[]) {
   localStorage.setItem(INDEX_KEY, JSON.stringify(index));
 }
 
-function upsertMeta(meta: CampaignMeta) {
+function indexWith(meta: CampaignMeta) {
   const index = readIndex();
   const i = index.findIndex((m) => m.id === meta.id);
   const next = [...index];
   if (i >= 0) next[i] = meta;
   else next.push(meta);
   next.sort((a, b) => b.updatedAt - a.updatedAt);
-  writeIndex(next);
+  return next;
+}
+
+function writeRecord<TState>(record: CampaignRecord<TState>, activate = false) {
+  const recordKey = CAMPAIGN_KEY(record.meta.id);
+  const oldRecord = localStorage.getItem(recordKey);
+  const oldIndex = localStorage.getItem(INDEX_KEY);
+  const nextIndex = JSON.stringify(indexWith(record.meta));
+  localStorage.setItem(recordKey, JSON.stringify(record));
+  try {
+    localStorage.setItem(INDEX_KEY, nextIndex);
+    if (activate) {
+      try {
+        localStorage.setItem(ACTIVE_KEY, record.meta.id);
+      } catch (error) {
+        if (oldIndex === null) localStorage.removeItem(INDEX_KEY);
+        else localStorage.setItem(INDEX_KEY, oldIndex);
+        throw error;
+      }
+    }
+  } catch (error) {
+    if (oldRecord === null) localStorage.removeItem(recordKey);
+    else localStorage.setItem(recordKey, oldRecord);
+    throw error;
+  }
 }
 
 function removeMeta(id: CampaignId) {
@@ -56,41 +100,40 @@ function genId(): CampaignId {
 }
 
 export interface CampaignStore<TState> {
-  list(): Promise<CampaignMeta[]>;
-  getActiveId(): Promise<CampaignId | null>;
-  setActiveId(id: CampaignId | null): Promise<void>;
+  list(): CampaignMeta[];
+  getActiveId(): CampaignId | null;
+  setActiveId(id: CampaignId | null): void;
 
-  create(name: string, initialState: TState): Promise<CampaignId>;
-  load(id: CampaignId): Promise<TState>;
-  save(id: CampaignId, state: TState): Promise<void>;
+  create(name: string, initialState: TState): CampaignId;
+  load(id: CampaignId): TState;
+  save(id: CampaignId, state: TState): void;
 
-  rename(id: CampaignId, name: string): Promise<void>;
-  remove(id: CampaignId): Promise<void>;
-  duplicate(id: CampaignId, newName: string): Promise<CampaignId>;
+  rename(id: CampaignId, name: string): void;
+  remove(id: CampaignId): void;
+  duplicate(id: CampaignId, newName: string): CampaignId;
 
-  exportCampaign(id: CampaignId): Promise<string>;
-  importCampaign(json: string): Promise<CampaignId>;
+  exportCampaign(id: CampaignId): string;
+  importCampaign(json: string): CampaignId;
 }
 
-// ✅ This is the named export your hook expects
 export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState> {
   return {
-    async list() {
+    list() {
       return readIndex();
     },
 
-    async getActiveId() {
+    getActiveId() {
       if (!isBrowser()) return null;
       return localStorage.getItem(ACTIVE_KEY);
     },
 
-    async setActiveId(id) {
+    setActiveId(id) {
       if (!isBrowser()) return;
       if (id) localStorage.setItem(ACTIVE_KEY, id);
       else localStorage.removeItem(ACTIVE_KEY);
     },
 
-    async create(name, initialState) {
+    create(name, initialState) {
       if (!isBrowser()) throw new Error("localStorage unavailable (not in browser)");
       const id = genId();
       const meta: CampaignMeta = {
@@ -102,23 +145,21 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       };
 
       const record: CampaignRecord<TState> = { meta, state: initialState };
-      localStorage.setItem(CAMPAIGN_KEY(id), JSON.stringify(record));
-      upsertMeta(meta);
-
-      const active = await this.getActiveId();
-      if (!active) await this.setActiveId(id);
+      writeRecord(record, !this.getActiveId());
 
       return id;
     },
 
-    async load(id) {
+    load(id) {
       if (!isBrowser()) throw new Error("localStorage unavailable (not in browser)");
-      const record = safeParse<CampaignRecord<TState>>(localStorage.getItem(CAMPAIGN_KEY(id)));
-      if (!record) throw new Error(`Campaign not found: ${id}`);
+      const raw = localStorage.getItem(CAMPAIGN_KEY(id));
+      if (!raw) throw new Error(`Campaign not found: ${id}`);
+      const record = readCampaignRecord<TState>(raw);
+      if (!record) throw new Error("Campaign data could not be read. Export it from Campaigns to keep a copy.");
       return record.state;
     },
 
-    async save(id, state) {
+    save(id, state) {
       if (!isBrowser()) return;
 
       const existing = safeParse<CampaignRecord<TState>>(localStorage.getItem(CAMPAIGN_KEY(id)));
@@ -131,11 +172,10 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       };
 
       const record: CampaignRecord<TState> = { meta, state };
-      localStorage.setItem(CAMPAIGN_KEY(id), JSON.stringify(record));
-      upsertMeta(meta);
+      writeRecord(record);
     },
 
-    async rename(id, name) {
+    rename(id, name) {
       if (!isBrowser()) return;
 
       const existing = safeParse<CampaignRecord<TState>>(localStorage.getItem(CAMPAIGN_KEY(id)));
@@ -148,27 +188,26 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       };
 
       const record: CampaignRecord<TState> = { meta, state: existing.state };
-      localStorage.setItem(CAMPAIGN_KEY(id), JSON.stringify(record));
-      upsertMeta(meta);
+      writeRecord(record);
     },
 
-    async remove(id) {
+    remove(id) {
       if (!isBrowser()) return;
 
       localStorage.removeItem(CAMPAIGN_KEY(id));
       removeMeta(id);
 
-      const active = await this.getActiveId();
+      const active = this.getActiveId();
       if (active === id) {
         const remaining = readIndex();
         const nextActive = remaining[0]?.id ?? null;
-        await this.setActiveId(nextActive);
+        this.setActiveId(nextActive);
       }
     },
 
-    async duplicate(id, newName) {
-      const state = await this.load(id);
-      const metas = await this.list();
+    duplicate(id, newName) {
+      const state = this.load(id);
+      const metas = this.list();
       const src = metas.find((m) => m.id === id);
 
       const name =
@@ -178,17 +217,17 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       return this.create(name, state);
     },
 
-    async exportCampaign(id) {
+    exportCampaign(id) {
       if (!isBrowser()) throw new Error("localStorage unavailable (not in browser)");
       const raw = localStorage.getItem(CAMPAIGN_KEY(id));
       if (!raw) throw new Error(`Campaign not found: ${id}`);
       return raw;
     },
 
-    async importCampaign(json) {
+    importCampaign(json) {
       if (!isBrowser()) throw new Error("localStorage unavailable (not in browser)");
-      const parsed = safeParse<CampaignRecord<TState>>(json);
-      if (!parsed?.meta?.name) throw new Error("Invalid campaign JSON");
+      const parsed = readCampaignRecord<TState>(json);
+      if (!parsed) throw new Error("Invalid campaign JSON");
 
       const newId = genId();
       const meta: CampaignMeta = {
@@ -200,9 +239,7 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       };
 
       const record: CampaignRecord<TState> = { meta, state: parsed.state };
-      localStorage.setItem(CAMPAIGN_KEY(newId), JSON.stringify(record));
-      upsertMeta(meta);
-      await this.setActiveId(newId);
+      writeRecord(record, true);
 
       return newId;
     },

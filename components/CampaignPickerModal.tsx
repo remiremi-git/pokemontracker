@@ -17,12 +17,12 @@ type Props = {
   activeId: string | null;
 
   onCreate: (name: string) => Promise<void>;
-  onLoad: (id: string) => Promise<void>;
-  onRename: (id: string, name: string) => Promise<void>;
+  onLoad: (id: string) => Promise<boolean>;
+  onRename: (id: string, name: string) => Promise<boolean>;
   onDelete: (id: string) => Promise<void>;
   onDuplicate: (id: string) => Promise<void>;
 
-  onExport: (id: string) => Promise<string>;
+  onExport: (id: string) => Promise<string | undefined>;
   onImport: (json: string) => Promise<void>;
 
   error?: string | null;
@@ -115,15 +115,15 @@ export default function CampaignPickerModal({
               accept="application/json"
               className="hidden"
               onChange={async (e) => {
-                const file = e.target.files?.[0];
+                const input = e.currentTarget;
+                const file = input.files?.[0];
                 if (!file) return;
-                const text = await file.text();
                 setBusyId("import");
                 try {
-                  await onImport(text);
+                  await onImport(await file.text());
                 } finally {
                   setBusyId(null);
-                  e.currentTarget.value = "";
+                  input.value = "";
                 }
               }}
             />
@@ -159,8 +159,9 @@ export default function CampaignPickerModal({
                               onClick={async () => {
                                 setBusyId(c.id);
                                 try {
-                                  await onRename(c.id, renameValue.trim() || c.name);
-                                  setRenamingId(null);
+                                  if (await onRename(c.id, renameValue.trim() || c.name)) {
+                                    setRenamingId(null);
+                                  }
                                 } finally {
                                   setBusyId(null);
                                 }
@@ -201,8 +202,7 @@ export default function CampaignPickerModal({
                             onClick={async () => {
                               setBusyId(c.id);
                               try {
-                                await onLoad(c.id);
-                                onClose();
+                                if (await onLoad(c.id)) onClose();
                               } finally {
                                 setBusyId(null);
                               }
@@ -241,6 +241,7 @@ export default function CampaignPickerModal({
                             variant="outline"
                             onClick={async () => {
                               const json = await onExport(c.id);
+                              if (json === undefined) return;
                               const blob = new Blob([json], { type: "application/json" });
                               const url = URL.createObjectURL(blob);
                               const a = document.createElement("a");

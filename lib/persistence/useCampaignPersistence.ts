@@ -1,191 +1,166 @@
-// lib/persistence/useCampaignPersistence.ts
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createLocalStorageCampaignStore } from "./localstorage";
 import type { CampaignId, CampaignMeta } from "./types";
-import { createLocalStorageCampaignStore } from "./localstorage"
 
 type Options<TState> = {
   initialState: TState;
   state: TState;
-  setState: (s: TState) => void;
-  debounceMs?: number;
+  restoreState: (state: TState) => TState;
+  setState: (state: TState) => void;
 };
 
 export function useCampaignPersistence<TState>({
   initialState,
   state,
+  restoreState,
   setState,
-  debounceMs = 500,
 }: Options<TState>) {
   const store = useMemo(() => createLocalStorageCampaignStore<TState>(), []);
-
   const [campaigns, setCampaigns] = useState<CampaignMeta[]>([]);
   const [activeId, setActiveId] = useState<CampaignId | null>(null);
   const [isHydrating, setIsHydrating] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const current = useRef<{ id: CampaignId | null; state: TState }>({ id: null, state: initialState });
+  const lastSaved = useRef<{ id: CampaignId; state: TState } | null>(null);
 
-  // prevent autosave from firing immediately on hydration
-  const didHydrateRef = useRef(false);
-  const saveTimerRef = useRef<number | null>(null);
-
-  const refreshList = useCallback(async () => {
-    const list = await store.list();
-    setCampaigns(list);
+  const refreshList = useCallback(() => {
+    setCampaigns(store.list());
   }, [store]);
 
-  const hydrate = useCallback(async () => {
-    setIsHydrating(true);
-    setError(null);
+  function showCampaign(id: CampaignId | null, select = true) {
+    const next = id ? restoreState(store.load(id)) : initialState;
+    if (select) store.setActiveId(id);
+    current.current = { id, state: next };
+    lastSaved.current = id ? { id, state: next } : null;
+    setState(next);
+    setActiveId(id);
+    setSaveError(null);
+  }
+
+  function runAction<T>(action: () => T, fallback: string): T | undefined {
+    setActionError(null);
     try {
-      await refreshList();
-      const active = await store.getActiveId();
-      if (active) {
-        setActiveId(active);
-        const loaded = await store.load(active);
-        setState(loaded);
-      } else {
-        // No campaigns yet; keep initial state
-        setActiveId(null);
-        setState(initialState);
-      }
-      didHydrateRef.current = true;
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load campaigns");
-      didHydrateRef.current = true;
-    } finally {
-      setIsHydrating(false);
+      return action();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : fallback);
     }
-  }, [initialState, refreshList, setState, store]);
+  }
 
   useEffect(() => {
-    hydrate();
+    runAction(() => {
+      refreshList();
+      showCampaign(store.getActiveId(), false);
+    }, "Failed to load campaigns");
+    setIsHydrating(false);
+    // Read the saved campaign once. Later changes to catalog data must not reload it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced autosave of active campaign
+  const saveCurrentCampaign = useCallback(() => {
+    const { id, state: currentState } = current.current;
+    if (!id || (lastSaved.current?.id === id && lastSaved.current.state === currentState)) {
+      return true;
+    }
+
+    try {
+      store.save(id, currentState);
+      refreshList();
+      lastSaved.current = { id, state: currentState };
+      setSaveError(null);
+      return true;
+    } catch {
+      setSaveError("Could not save the latest changes. Retry or export the campaign from Campaigns.");
+      return false;
+    }
+  }, [refreshList, store]);
+
+  // Persist committed edits before the browser can paint or handle the next interaction.
+  useLayoutEffect(() => {
+    if (isHydrating) return;
+    current.current = { id: activeId, state };
+    saveCurrentCampaign();
+  }, [activeId, isHydrating, saveCurrentCampaign, state]);
+
   useEffect(() => {
-    if (!didHydrateRef.current) return;
-    if (!activeId) return; // nothing to autosave yet
-
-    // clear pending
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-
-    saveTimerRef.current = window.setTimeout(async () => {
-      try {
-        await store.save(activeId, state);
-        await refreshList();
-      } catch (e: any) {
-        setError(e?.message ?? "Autosave failed");
-      }
-    }, debounceMs);
-
-    return () => {
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    if (!saveError) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
     };
-  }, [activeId, debounceMs, refreshList, state, store]);
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [saveError]);
 
-  const createCampaign = useCallback(
-    async (name: string) => {
-      setError(null);
-      const id = await store.create(name, initialState);
-      setActiveId(id);
-      await store.setActiveId(id);
-      await refreshList();
-      // load it (it was created with initialState but keep consistent flow)
-      const loaded = await store.load(id);
-      setState(loaded);
-      return id;
-    },
-    [initialState, refreshList, setState, store]
-  );
+  async function createCampaign(name: string) {
+    if (!saveCurrentCampaign()) return;
+    runAction(() => {
+      showCampaign(store.create(name, initialState));
+      refreshList();
+    }, "Failed to create campaign");
+  }
 
-  const loadCampaign = useCallback(
-    async (id: CampaignId) => {
-      setError(null);
-      // flush pending save before switching
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+  async function loadCampaign(id: CampaignId) {
+    if (!saveCurrentCampaign()) return false;
+    return runAction(() => {
+      showCampaign(id);
+      return true;
+    }, "Failed to load campaign") ?? false;
+  }
 
-      await store.setActiveId(id);
-      setActiveId(id);
+  async function renameCampaign(id: CampaignId, name: string) {
+    return runAction(() => {
+      store.rename(id, name);
+      refreshList();
+      return true;
+    }, "Failed to rename campaign") ?? false;
+  }
 
-      const loaded = await store.load(id);
-      setState(loaded);
-      await refreshList();
-    },
-    [refreshList, setState, store]
-  );
-
-  const renameCampaign = useCallback(
-    async (id: CampaignId, name: string) => {
-      setError(null);
-      await store.rename(id, name);
-      await refreshList();
-    },
-    [refreshList, store]
-  );
-
-  const deleteCampaign = useCallback(
-    async (id: CampaignId) => {
-      setError(null);
-      // flush pending save
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-
-      await store.remove(id);
-      const nextActive = await store.getActiveId();
-      setActiveId(nextActive);
-
-      if (nextActive) {
-        const loaded = await store.load(nextActive);
-        setState(loaded);
-      } else {
-        setState(initialState);
+  async function deleteCampaign(id: CampaignId) {
+    runAction(() => {
+      store.remove(id);
+      refreshList();
+      if (id === current.current.id) {
+        showCampaign(null, false);
+        showCampaign(store.getActiveId(), false);
       }
-      await refreshList();
-    },
-    [initialState, refreshList, setState, store]
-  );
+    }, "Failed to delete campaign");
+  }
 
-  const duplicateCampaign = useCallback(
-    async (id: CampaignId, newName?: string) => {
-      setError(null);
-      const newId = await store.duplicate(id, newName || "");
-      setActiveId(newId);
-      await store.setActiveId(newId);
-      const loaded = await store.load(newId);
-      setState(loaded);
-      await refreshList();
-      return newId;
-    },
-    [refreshList, setState, store]
-  );
+  async function duplicateCampaign(id: CampaignId) {
+    if (!saveCurrentCampaign()) return;
+    runAction(() => {
+      showCampaign(store.duplicate(id, ""));
+      refreshList();
+    }, "Failed to duplicate campaign");
+  }
 
-  const exportCampaign = useCallback(
-    async (id: CampaignId) => {
-      setError(null);
+  async function exportCampaign(id: CampaignId) {
+    return runAction(() => {
+      const meta = campaigns.find((campaign) => campaign.id === id);
+      const { id: currentId, state: currentState } = current.current;
+      if (id === currentId && lastSaved.current?.state !== currentState && meta) {
+        return JSON.stringify({ meta, state: currentState });
+      }
       return store.exportCampaign(id);
-    },
-    [store]
-  );
+    }, "Failed to export campaign");
+  }
 
-  const importCampaign = useCallback(
-    async (json: string) => {
-      setError(null);
-      const newId = await store.importCampaign(json);
-      setActiveId(newId);
-      const loaded = await store.load(newId);
-      setState(loaded);
-      await refreshList();
-      return newId;
-    },
-    [refreshList, setState, store]
-  );
+  async function importCampaign(json: string) {
+    if (!saveCurrentCampaign()) return;
+    runAction(() => {
+      showCampaign(store.importCampaign(json), false);
+      refreshList();
+    }, "Failed to import campaign");
+  }
 
   return {
     campaigns,
     activeId,
     isHydrating,
-    error,
-
-    refreshList,
+    error: actionError ?? saveError,
+    saveError,
+    saveCurrentCampaign,
     createCampaign,
     loadCampaign,
     renameCampaign,

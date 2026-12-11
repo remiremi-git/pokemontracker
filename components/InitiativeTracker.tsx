@@ -237,8 +237,8 @@ export default function InitiativeTracker() {
       };
     });
 
-  const setAppStateFromCampaign = (next: AppState) => {
-    setAppState({
+  const restoreCampaignState = (next: AppState): AppState => {
+    return {
       ...next,
       combatants: ensureUidList(
         normalizeAbilities(backfillHeightWeight(next.combatants ?? []))
@@ -248,7 +248,7 @@ export default function InitiativeTracker() {
       ),
       historyEntries: next.historyEntries ?? [],
       weather: next.weather ?? DEFAULT_WEATHER,
-    });
+    };
   };
 
   // ===== Convenience “setters” to minimize refactor pain =====
@@ -372,8 +372,8 @@ export default function InitiativeTracker() {
   const campaign = useCampaignPersistence<AppState>({
     initialState,
     state: appState,
-    setState: setAppStateFromCampaign,
-    debounceMs: 600,
+    restoreState: restoreCampaignState,
+    setState: setAppState,
   });
 
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
@@ -1350,6 +1350,15 @@ export default function InitiativeTracker() {
         <div className="mb-3 text-xs text-red-200">Save system: {campaign.error}</div>
       ) : null}
 
+      {campaign.error ? (
+        <div className="mb-3 flex items-center gap-2 text-xs text-red-200">
+          <span role="alert">Save system: {campaign.error}</span>
+          {campaign.saveError && (
+            <Button size="sm" onClick={campaign.saveCurrentCampaign}>Retry save</Button>
+          )}
+        </div>
+      ) : null}
+
       {/* Round / Next Turn + Weather */}
       <div className="flex items-center space-x-4 mb-4">
         {round === 0 ? (
@@ -1817,27 +1826,13 @@ export default function InitiativeTracker() {
         onClose={() => setCampaignModalOpen(false)}
         campaigns={campaign.campaigns}
         activeId={campaign.activeId}
-        onCreate={async (name: string) => {
-          await campaign.createCampaign(name);
-        }}
-        onLoad={async (id: string) => {
-          await campaign.loadCampaign(id);
-        }}
-        onRename={async (id: string, name: string) => {
-          await campaign.renameCampaign(id, name);
-        }}
-        onDelete={async (id: string) => {
-          await campaign.deleteCampaign(id);
-        }}
-        onDuplicate={async (id: string) => {
-          await campaign.duplicateCampaign(id);
-        }}
-        onExport={async (id: string) => {
-          return campaign.exportCampaign(id);
-        }}
-        onImport={async (json: string) => {
-          await campaign.importCampaign(json);
-        }}
+        onCreate={campaign.createCampaign}
+        onLoad={campaign.loadCampaign}
+        onRename={campaign.renameCampaign}
+        onDelete={campaign.deleteCampaign}
+        onDuplicate={campaign.duplicateCampaign}
+        onExport={campaign.exportCampaign}
+        onImport={campaign.importCampaign}
         error={campaign.error}
       />
     </div>
