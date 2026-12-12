@@ -2,7 +2,7 @@ import { AbilityAtAction } from "@/components/AbilityNotice";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 interface SecondaryStatus {
   name: string;
@@ -36,10 +36,8 @@ const SecondaryStatusModal: React.FC<SecondaryStatusModalProps> = ({
   const [statusSearch, setStatusSearch] = useState("");
   const [statusOpen, setStatusOpen] = useState(false);
 
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender || !combatant) return null;
+  if (!isOpen || !combatant) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const statuses = combatant.secondaryStatuses || [];
 
@@ -82,10 +80,10 @@ const SecondaryStatusModal: React.FC<SecondaryStatusModalProps> = ({
       : availableStatuses;
 
   return (
-    <div className={`fixed top-1/2 left-1/2 z-50 w-96 bg-gray-800 text-white border border-gray-600 rounded-lg shadow-lg transform -translate-x-1/2 -translate-y-1/2 p-4 ${modalAnimClass}`}>
-      <h2 className="text-lg font-bold mb-3 text-center">
+    <ConsoleDialog title={`Volatile Statuses for ${combatant.name}`} kind="status" size="small" onClose={onClose}>
+      <DialogHeading>
         Volatile Statuses for {combatant.name}
-      </h2>
+      </DialogHeading>
       <AbilityAtAction holder={combatant} categories={["On Status","On Hit"]}/>
 
       <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -156,7 +154,7 @@ const SecondaryStatusModal: React.FC<SecondaryStatusModalProps> = ({
           Close
         </Button>
       </div>
-    </div>
+    </ConsoleDialog>
   );
 };
 

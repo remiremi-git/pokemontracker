@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmAction } from "../modals/ConsoleDialog";
 
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import EditCombatantModal from "../modals/EditCombatantModal";
@@ -49,6 +50,7 @@ export default function ReservePanel(props: any) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const editingNoncombatant = noncombatants.find((member: any) => member.uid === editingUid);
+  const [confirmation, setConfirmation] = useState<{title:string; message:string; action:string; apply:()=>void} | null>(null);
   const [trainerFilter, setTrainerFilter] = useState("");
   const lastTrainerFilterRef = useRef("");
   const trainerFilterRef = useRef(trainerFilter);
@@ -311,7 +313,7 @@ export default function ReservePanel(props: any) {
               <button onClick={()=>{if(renameValue.trim()){onRenameTrainer(trainerId,renameValue.trim());setRenamingTrainerId(null);}}}>Save</button><button onClick={()=>setRenamingTrainerId(null)}>Cancel</button></> :
               <button onClick={()=>{setRenameValue(trainerName);setRenamingTrainerId(trainerId);}}>Rename</button>}
             <label>Notion ID <input placeholder="Notion Trainer ID" value={trainer.notionId ?? ""} onChange={e=>onUpdateTrainerNotionId(trainerId,e.target.value)}/></label>
-            <button onClick={()=>{if(confirm("Delete trainer "+trainerName+"?"))onDeleteTrainer(trainerId);}}>Delete trainer</button>
+            <button onClick={()=>setConfirmation({title:"Delete "+trainerName+"?",message:"Remove this trainer from the campaign.",action:"Delete trainer",apply:()=>onDeleteTrainer(trainerId)})}>Delete trainer</button>
           </div></details>}</div>
           {!collapsed[key] && mons.map((mon:any)=>{
             const idx=getGlobalIndex(mon);
@@ -326,8 +328,9 @@ export default function ReservePanel(props: any) {
           })}
         </section>;
       })}
-      <details className="reserve-cleanup"><summary>Cleanup</summary><button onClick={()=>{if(confirm("Purge all Pokémon without a trainer?"))onPurgeUnassignedPokemon();}}>Purge Unassigned Pokémon</button></details>
-          {/* Modals */}
+      <details className="reserve-cleanup"><summary>Cleanup</summary><button onClick={()=>setConfirmation({title:"Purge unassigned Pokémon?",message:"Remove Pokémon without a trainer from the campaign.",action:"Purge",apply:onPurgeUnassignedPokemon})}>Purge Unassigned Pokémon</button></details>
+          {confirmation && <ConfirmAction title={confirmation.title} message={confirmation.message} action={confirmation.action}
+            onCancel={()=>setConfirmation(null)} onConfirm={()=>{confirmation.apply();setConfirmation(null);}}/>}
           {showAddModal && (
             <EditCombatantModal
               isOpen={true}

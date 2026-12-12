@@ -1,7 +1,7 @@
 // components/CampaignPickerModal.tsx
 import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./modals/useModalAnimation";
+import { ConsoleDialog, DialogHeading, ConfirmAction } from "@/components/modals/ConsoleDialog";
 
 type CampaignMeta = {
   id: string;
@@ -50,6 +50,7 @@ export default function CampaignPickerModal({
   onImport,
   error,
 }: Props) {
+  const [pendingDelete, setPendingDelete] = useState<CampaignMeta | null>(null);
   const [newName, setNewName] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -59,22 +60,13 @@ export default function CampaignPickerModal({
     return [...campaigns].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [campaigns]);
 
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
-  const backdropAnimClass = state === "closing" ? "backdrop-exit" : "backdrop-enter";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="relative w-full max-w-2xl">
-        <div
-          className={`absolute inset-0 bg-black/60 ${backdropAnimClass}`}
-          onClick={onClose}
-        />
-        <div className={`relative z-10 rounded-2xl border border-slate-600 bg-slate-900 text-slate-100 p-4 shadow-xl ${modalAnimClass}`}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Campaigns</h2>
+    <ConsoleDialog title="Campaigns" kind="campaign" size="medium" onClose={onClose}>
+      <div className="flex items-center justify-between">
+          <DialogHeading>Campaigns</DialogHeading>
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
@@ -258,18 +250,7 @@ export default function CampaignPickerModal({
 
                           <Button
                             variant="destructive"
-                            onClick={async () => {
-                              const ok = confirm(
-                                `Delete campaign "${c.name}"? This cannot be undone.`
-                              );
-                              if (!ok) return;
-                              setBusyId(c.id);
-                              try {
-                                await onDelete(c.id);
-                              } finally {
-                                setBusyId(null);
-                              }
-                            }}
+                            onClick={() => setPendingDelete(c)}
                             disabled={busyId === c.id}
                           >
                             Delete
@@ -287,8 +268,12 @@ export default function CampaignPickerModal({
         <div className="mt-3 text-xs text-slate-300">
           Tip: Autosave happens automatically for the active campaign.
         </div>
-        </div>
-      </div>
-    </div>
+      {pendingDelete && <ConfirmAction title={"Delete " + pendingDelete.name + "?"} message="This permanently removes the saved campaign from this browser." action="Delete campaign"
+        onCancel={() => setPendingDelete(null)} onConfirm={async () => {
+          const id = pendingDelete.id;
+          setPendingDelete(null); setBusyId(id);
+          try { await onDelete(id); } finally { setBusyId(null); }
+        }}/>}
+    </ConsoleDialog>
   );
 }

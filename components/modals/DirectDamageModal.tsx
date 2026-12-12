@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 interface DirectDamageModalProps {
   isOpen: boolean;
@@ -15,10 +15,9 @@ const DirectDamageModal: React.FC<DirectDamageModalProps> = ({
   combatant,
   applyDamage,
 }) => {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender || !combatant) return null;
+  const [customDamage, setCustomDamage] = useState<number | "">("");
+  if (!isOpen || !combatant) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const maxHP = combatant.totalStats.maxHP;
   const damageAmounts = [
@@ -28,11 +27,11 @@ const DirectDamageModal: React.FC<DirectDamageModalProps> = ({
     { fraction: 1 / 2, label: "1/2" },
   ];
 
-  const [customDamage, setCustomDamage] = useState<number | "">("");
+
 
   return (
-    <div className={`fixed bg-gray-900 text-white border border-gray-500 rounded p-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 ${modalAnimClass}`}>
-      <h2 className="text-lg font-bold mb-2">Apply Direct Damage</h2>
+    <ConsoleDialog title="Apply Direct Damage" kind="damage" size="small" onClose={onClose}>
+      <DialogHeading>Apply Direct Damage</DialogHeading>
       <p className="mb-4">{combatant.name} (Max HP: {maxHP})</p>
 
       {/* Quick damage buttons */}
@@ -73,7 +72,7 @@ const DirectDamageModal: React.FC<DirectDamageModalProps> = ({
       <div className="mt-4 flex justify-center">
         <Button onClick={onClose}>Close</Button>
       </div>
-    </div>
+    </ConsoleDialog>
   );
 };
 

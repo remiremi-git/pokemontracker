@@ -6,6 +6,7 @@ import { orderEncounter } from "@/lib/encounterOrder";
 import { abilityCatalog } from "@/lib/catalogClient";
 import { abilityNotice, type AbilityHolder, type AbilityNotice } from "@/lib/abilityNotifications";
 import { AbilityCard } from "./AbilityNotice";
+import { ConsoleDialog, DialogHeading } from "./modals/ConsoleDialog";
 import TurnDialog from "./modals/TurnDialog";
 import EncounterWorkspace from "./EncounterWorkspace";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
@@ -1453,8 +1454,8 @@ export default function InitiativeTracker() {
       />
 
       {showStatusDamageModal && (
-        <div className="fixed top-1/2 left-1/2 z-50 w-80 bg-gray-800 text-white border border-gray-600 rounded-lg shadow-lg transform -translate-x-1/2 -translate-y-1/2 p-4">
-          <h2 className="text-lg font-bold mb-3 text-center">Status Damage</h2>
+        <ConsoleDialog title="Status Damage" kind="status" onClose={() => setShowStatusDamageModal(false)}>
+          <DialogHeading>Status Damage</DialogHeading>
           <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
             {statusDamageSummary.map((entry, idx) => (
               <li key={idx} className="flex justify-between">
@@ -1471,7 +1472,7 @@ export default function InitiativeTracker() {
               OK
             </Button>
           </div>
-        </div>
+        </ConsoleDialog>
       )}
 
       {notices[0] && <TurnDialog title="Ability reminder" onClose={() => setNotices(queue => queue.slice(1))}>

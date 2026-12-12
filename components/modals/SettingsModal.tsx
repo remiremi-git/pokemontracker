@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAllMoves } from "@/lib/useAllMoves";
 import { useAllAbilities } from "@/lib/useAllAbilities";
 import type { CatalogSource } from "@/lib/catalogReader";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 
 
@@ -48,10 +48,8 @@ export default function SettingsModal({
   const [localEffectivityScaling, setLocalEffectivityScaling] = useState(effectivityScaling);
   const moves = useAllMoves();
   const abilities = useAllAbilities();
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const handleSave = () => {
     setStabMultiplier(localStabMultiplier);
@@ -60,8 +58,8 @@ export default function SettingsModal({
   };
 
   return (
-    <div className={`fixed bg-gray-900 text-white border border-gray-500 rounded p-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 ${modalAnimClass}`}>
-      <h2 className="text-lg font-bold mb-4">Settings</h2>
+    <ConsoleDialog title="Settings" kind="settings" size="small" onClose={onClose}>
+      <DialogHeading>Settings</DialogHeading>
 
       {/* STAB Multiplier Input */}
       <div className="mb-2">
@@ -112,7 +110,6 @@ export default function SettingsModal({
       >
         Refresh Moves From Notion
       </Button>
-      
-    </div>
+    </ConsoleDialog>
   );
 }

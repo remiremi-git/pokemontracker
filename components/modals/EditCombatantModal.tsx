@@ -7,7 +7,7 @@ import computeDerivedStats from "@/lib/computeDerivedStats";
 import DamageCalculatorModal, { WeatherState } from "@/components/modals/DamageCalculatorModal";
 import { useAllAbilities } from "@/lib/useAllAbilities";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 import { useAllNatures } from "@/lib/useAllNatures";
 import { applyNatureToBaseStats, buildNatureMap } from "@/lib/natureUtils";
 import POKEMON_DATA from "@/data/pokemon_stats_genV.json";
@@ -221,10 +221,8 @@ const formatWeightImperial = (weightKg?: number | null) => {
     }
   }, [combatant, trainers]);
 
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const isTrainerValid =
     trainerId !== null &&
@@ -334,10 +332,10 @@ const newHP = Math.min(priorHP, maxHP);
 
   return (
     <>
-      <div className={`fixed bg-gray-900 text-white border border-gray-500 rounded p-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[900px] z-50 max-h-[85vh] overflow-hidden ${modalAnimClass}`}>
-        <h2 className="text-lg font-bold mb-4">
+      <ConsoleDialog title={(mode === "add" ? "Add " : "Edit ") + contextLabel} kind="participant" size="large" onClose={onClose}>
+      <DialogHeading>
           {mode === "add" ? "Add" : "Edit"} {contextLabel}
-        </h2>
+        </DialogHeading>
 
         <div className="grid grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto pr-2">
           {/* LEFT COLUMN */}
@@ -778,7 +776,7 @@ const newHP = Math.min(priorHP, maxHP);
             </Button>
           </div>
         </div>
-      </div>
+    </ConsoleDialog>
 
       <MoveDetailsModal
   isOpen={moveModalOpen}

@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 interface RemoveCombatantModalProps {
   isOpen: boolean;
@@ -19,23 +19,14 @@ export default function RemoveCombatantModal({
   onSaveToDrawer,
   onCancel,
 }: RemoveCombatantModalProps) {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
-  const backdropAnimClass = state === "closing" ? "backdrop-exit" : "backdrop-enter";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="relative w-96">
-        <div
-          className={`absolute inset-0 bg-black/50 ${backdropAnimClass}`}
-          onClick={onCancel}
-        />
-        <div className={`relative z-10 bg-gray-900 border border-gray-500 rounded-lg p-6 text-white ${modalAnimClass}`}>
-        <h2 className="text-xl font-bold mb-4 text-center">
+    <ConsoleDialog title={`Remove ${combatantName}?`} kind="confirm" size="small" onClose={onCancel}>
+      <DialogHeading>
           Remove {combatantName}?
-        </h2>
+        </DialogHeading>
         <p className="text-center mb-6">
           What would you like to do with this combatant?
         </p>
@@ -63,8 +54,6 @@ export default function RemoveCombatantModal({
             Cancel
           </Button>
         </div>
-        </div>
-      </div>
-    </div>
+    </ConsoleDialog>
   );
 }

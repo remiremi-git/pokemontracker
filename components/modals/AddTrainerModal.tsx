@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 interface AddTrainerModalProps {
   isOpen: boolean;
@@ -16,10 +16,8 @@ export default function AddTrainerModal({
   const [name, setName] = useState("");
   const [notionId, setNotionId] = useState("");
 
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const handleSave = () => {
     const trimmedName = name.trim();
@@ -31,10 +29,8 @@ export default function AddTrainerModal({
   };
 
   return (
-    <div
-      className={`fixed bg-gray-900 text-white border border-gray-500 rounded p-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 z-50 ${modalAnimClass}`}
-    >
-      <h2 className="text-lg font-bold mb-3">Add Trainer</h2>
+    <ConsoleDialog title="Add Trainer" kind="trainer" size="small" onClose={onClose}>
+      <DialogHeading>Add Trainer</DialogHeading>
 
       <label className="block mb-1">
         Name: <span className="text-red-500">*</span>
@@ -67,6 +63,6 @@ export default function AddTrainerModal({
           Add
         </Button>
       </div>
-    </div>
+    </ConsoleDialog>
   );
 }

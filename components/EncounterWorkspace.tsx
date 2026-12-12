@@ -1,5 +1,5 @@
 import { AbilityAtAction } from "@/components/AbilityNotice";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Layers3, Plus, Zap } from "lucide-react";
 import { effectiveSpeed } from "@/lib/encounterOrder";
 import { useAllMoves } from "@/lib/useAllMoves";
@@ -114,9 +114,25 @@ export default function EncounterWorkspace(props: Props) {
   const {members, activeIndex, taken} = props;
   const activeUid = members[activeIndex]?.uid;
   useEffect(() => { inspect(null); }, [activeUid, props.round]);
+  const rosterRef = useRef<HTMLElement>(null);
+  const rowPositions = useRef(new Map<string, number>());
+  const orderKey = JSON.stringify(members.map(member => member.uid));
+  useLayoutEffect(() => {
+    const current = new Map<string, number>();
+    for (const row of Array.from(rosterRef.current?.querySelectorAll<HTMLElement>("[data-member-id]") ?? [])) {
+      const id = row.dataset.memberId!;
+      const top = row.offsetTop;
+      current.set(id, top);
+      const previous = rowPositions.current.get(id);
+      if (previous !== undefined && previous !== top && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        row.animate([{transform: "translateY(" + (previous - top) + "px)"}, {transform: "none"}], {duration:160, easing:"ease-out"});
+      }
+    }
+    rowPositions.current = current;
+  }, [orderKey, props.reservesOpen]);
   const selected = members.find(m => m.uid === inspectedId) ?? members[activeIndex] ?? members[0];
   return <div className="encounter-grid">
-    <section className="deck roster" aria-label="Initiative roster">
+    <section ref={rosterRef} className="deck roster" aria-label="Initiative roster">
       <header className="deck-title turn-strip"><div><small>Round {props.round}</small><strong>{members[activeIndex]?.name ?? "Preparing encounter"}</strong></div>
         <button disabled={!members.length} onClick={props.next}>{props.round ? "Next Turn" : "Begin Battle"}</button></header>
       {props.reservePanel}
@@ -125,7 +141,7 @@ export default function EncounterWorkspace(props: Props) {
         <button onClick={props.reserves}><Layers3 size={14}/> Reserves {props.reserveCount}</button></div>
       {members.length ? <>
         <div className="order-row column-labels"><span>Acted</span><span>Combatant</span><span>HP</span><span>SPD</span></div>
-        {members.map((m,i) => <div key={m.uid} className="order-row member-row" data-damaged={props.damaged.includes(i)} data-selected={m.uid===selected?.uid} data-active={i===activeIndex}>
+        {members.map((m,i) => <div key={m.uid} data-member-id={m.uid} className="order-row member-row" data-damaged={props.damaged.includes(i)} data-selected={m.uid===selected?.uid} data-active={i===activeIndex}>
           <input type="checkbox" aria-label={"Acted · " + m.name} disabled={!props.round} checked={taken.includes(i)} onChange={e=>props.acted(m.uid,e.target.checked)}/>
           <button className="member-name" aria-pressed={m.uid===selected?.uid} onClick={()=>inspect(m.uid)}><b>{m.name}</b><small>{i===activeIndex ? "Active turn" : taken.includes(i) ? "Acted" : props.trainerName(m.trainerId ?? "")}{m.priority ? " · Priority" : ""}{m.isBoss && " · Boss"}</small>
             <span className="row-statuses">{[m.status, ...(m.secondaryStatuses ?? [])].filter(s => s?.name).map(s =>

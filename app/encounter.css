@@ -159,3 +159,26 @@
 .ability-notice {margin:8px 0;padding:8px 12px;border-left:3px solid #d3a361;border-radius:4px;background:#302b25;color:#f6ead5}
 .ability-notice small,.ability-notice strong {display:block}.ability-notice small {color:#edca99;font-size:12px}
 .ability-notice a {text-decoration:underline}
+
+.console-dialog {margin:auto;width:min(410px,94vw);max-height:88dvh;overflow:auto;padding:20px;border:1px solid #48606a;border-top:3px solid var(--signal);border-radius:12px;background:var(--panel);color:#eff4f4;box-shadow:0 18px 70px #0008;scrollbar-color:#50636b transparent}
+.console-dialog[data-size=medium] {width:min(680px,94vw)}
+.console-dialog[data-size=large] {width:min(980px,95vw)}
+.console-dialog[data-kind=confirm] {border-top-color:#edab92}
+.console-dialog::backdrop {background:rgb(6 13 18 / .70)}
+.console-dialog-heading {display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;letter-spacing:-.035em;margin-bottom:14px}
+.console-dialog-heading svg {color:var(--signal);flex:none}
+.console-dialog :is(button[data-slot=button],.dialog-actions button),.console-dialog>button {background:#25343b;border:1px solid #51656d;color:#f1f5f4;padding:6px 12px;border-radius:6px;font-size:13px}
+.console-dialog :is(button[data-slot=button],.dialog-actions button):hover {background:#344850}
+.console-dialog :is(input:not([type=checkbox]):not([type=file]),select,[data-slot=select-trigger]) {background:#101b22;border-color:#45575f;color:#e6efef;border-radius:5px}
+.console-dialog :is([data-slot=select-content],[cmdk-list]) {background:#1c2a32;color:#eef5f3}
+.console-dialog .dialog-actions {display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.console-dialog :is(.destructive,[data-variant=destructive]) {color:#ffb8b1!important;border-color:#985b59!important}
+.console-dialog :is(button:disabled,input:disabled) {opacity:.5}
+@media (prefers-reduced-motion:no-preference) {
+  .console-dialog[open] {animation:dialog-arrive 140ms ease-out}
+  .member-row[data-active=true] {animation:turn-arrive 280ms ease-out}
+  .hp-track i {transition:width 180ms ease-out,background-color 180ms}
+}
+@keyframes dialog-arrive {from {opacity:0;translate:0 5px} to {opacity:1;translate:0 0}}
+@keyframes turn-arrive {from {background-color:#355047} to {background-color:transparent}}
+@media (prefers-reduced-motion:reduce) {.battle-console *, .battle-console *::before,.battle-console *::after {animation-duration:0s!important;transition-duration:0s!important}}

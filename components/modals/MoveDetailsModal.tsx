@@ -2,7 +2,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { TYPE_ICON_MAP } from "@/lib/typeicons";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 export interface MoveDetailsModalProps {
   isOpen: boolean;
@@ -118,11 +118,8 @@ export default function MoveDetailsModal({
   onOpenDamageCalc,
   childrenRight,
 }: MoveDetailsModalProps) {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
-  const backdropAnimClass = state === "closing" ? "backdrop-exit" : "backdrop-enter";
 
   const isSplit = !!childrenRight;
   const canOpenDamageCalc =
@@ -131,22 +128,12 @@ export default function MoveDetailsModal({
     move?.category?.trim().toLowerCase() !== "status";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className={`absolute inset-0 bg-black/60 ${backdropAnimClass}`}
-        onClick={onClose}
-      />
-
-      <div
-        className={`relative overflow-hidden rounded-lg border border-gray-600 bg-gray-900 text-white shadow-xl ${modalAnimClass} ${
-          isSplit ? "h-[650px] w-[1100px]" : "h-[80vh] w-[650px]"
-        }`}
-      >
-        <div className={`grid h-full ${isSplit ? "grid-cols-2" : "grid-cols-1"}`}>
+    <ConsoleDialog title={move?.name ?? "Move details"} kind="reference" size="large" onClose={onClose}>
+      <div className={`grid h-full ${isSplit ? "grid-cols-2" : "grid-cols-1"}`}>
           <div className="overflow-y-auto p-4">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-bold">{move?.name ?? "Move Details"}</h2>
+                <DialogHeading>{move?.name ?? "Move Details"}</DialogHeading>
 
                 <div className="mt-2 flex items-center gap-2">
                   <TypeBadge type={move?.type} />
@@ -247,7 +234,6 @@ export default function MoveDetailsModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ConsoleDialog>
   );
 }

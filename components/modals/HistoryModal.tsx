@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 export type HistoryEntry = {
   id: string;
@@ -22,11 +22,8 @@ export default function HistoryModal({
   entries,
   onClear,
 }: HistoryModalProps) {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
-  const backdropAnimClass = state === "closing" ? "backdrop-exit" : "backdrop-enter";
 
   const chronological = [...entries].sort((a, b) => a.timestamp - b.timestamp);
   const sections = chronological.reduce<
@@ -58,12 +55,10 @@ export default function HistoryModal({
   const displaySections = [...sections].reverse();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className={`absolute inset-0 bg-black/60 ${backdropAnimClass}`} onClick={onClose} />
-      <div className={`relative z-10 w-[700px] max-w-[95vw] bg-gray-900 text-white border border-gray-600 rounded-lg shadow-xl ${modalAnimClass}`}>
-        <div className="p-4">
+    <ConsoleDialog title="History" kind="history" size="medium" onClose={onClose}>
+      <div className="p-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold">History</h2>
+            <DialogHeading>History</DialogHeading>
             <div className="flex items-center gap-2">
               <Button onClick={onClear} className="bg-gray-700 hover:bg-gray-600">
                 Clear
@@ -115,7 +110,6 @@ export default function HistoryModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </ConsoleDialog>
   );
 }

@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 export interface AbilityDetailsModalProps {
   isOpen: boolean;
@@ -89,23 +89,17 @@ export default function AbilityDetailsModal({
   ability,
   loading = false,
 }: AbilityDetailsModalProps) {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
-  const backdropAnimClass = state === "closing" ? "backdrop-exit" : "backdrop-enter";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className={`absolute inset-0 bg-black/60 ${backdropAnimClass}`} onClick={onClose} />
-
-      <div className={`relative bg-gray-900 text-white border border-gray-600 rounded-lg shadow-xl w-[600px] max-h-[80vh] overflow-hidden ${modalAnimClass}`}>
-        <div className="p-4 overflow-y-auto max-h-[80vh]">
+    <ConsoleDialog title={ability?.name ?? "Ability"} kind="reference" size="medium" onClose={onClose}>
+      <div className="p-4 overflow-y-auto max-h-[80vh]">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold">
+              <DialogHeading>
                 {ability?.name ?? (loading ? "Loading..." : "Ability Details")}
-              </h2>
+              </DialogHeading>
               {ability?.category && (
                 <div className="mt-2 text-sm text-gray-300">
                   <span className="font-semibold text-gray-200">Category:</span>{" "}
@@ -129,7 +123,6 @@ export default function AbilityDetailsModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </ConsoleDialog>
   );
 }

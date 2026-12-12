@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useModalAnimation } from "./useModalAnimation";
+import { ConsoleDialog, DialogHeading } from "./ConsoleDialog";
 
 import {
   explainDamage, getWeatherDamageMultiplier, getWeatherSpDefMultiplier,
@@ -156,10 +156,7 @@ export default function DamageCalculatorModal({
     setAttackerId(initialAttacker);
   }, [isOpen, initialAttacker, defaultMoveCategory, defaultMoveType]);
 
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
-
-  const modalAnimClass = embedded ? "" : state === "closing" ? "modal-exit" : "modal-enter";
+  if (!isOpen) return null;
 
   function getDamageStatKeys() {
     const baseAtkKey = isPhysical ? "Attack" : "SpecialAttack";
@@ -257,9 +254,6 @@ export default function DamageCalculatorModal({
       ? Math.max(1, Math.round(totalDamageDealt / 3))
       : 0;
 
-  const wrapperClass = embedded
-    ? "w-full"
-    : "fixed top-1/2 left-1/2 z-50 w-[32rem] max-w-[95vw] transform -translate-x-1/2 -translate-y-1/2";
 
   const weatherReminder = getWeatherEndTurnReminder(activeWeather);
 
@@ -321,9 +315,9 @@ export default function DamageCalculatorModal({
     return lines;
   }
 
-  return (
+  const controls = (
     <div
-      className={`${wrapperClass} ${compact ? "compact-calc" : ""} bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden ${modalAnimClass}`}
+      className={`${compact ? "compact-calc" : ""} bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden`}
     >
       <div className="overflow-y-auto pr-2 max-h-[calc(85vh-2rem)]">
         {/* Attacker */}
@@ -685,5 +679,7 @@ export default function DamageCalculatorModal({
       </div>
     </div>
   );
+  return embedded ? controls : <ConsoleDialog title="Damage Calculator" kind="damage" size="medium" onClose={onClose}>
+    <DialogHeading>Damage Calculator</DialogHeading>{controls}
+  </ConsoleDialog>;
 }
-
