@@ -5,6 +5,7 @@ import { useMoveDetails } from "@/lib/useMoveDetails";
 import { Button } from "@/components/ui/button";
 import computeDerivedStats from "@/lib/computeDerivedStats";
 import DamageCalculatorModal, { WeatherState } from "@/components/modals/DamageCalculatorModal";
+import { ReferenceButton } from "../references/ReferenceNavigation";
 import { useAllAbilities } from "@/lib/useAllAbilities";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
@@ -260,6 +261,7 @@ const newHP = Math.min(priorHP, maxHP);
       isMinion,
       isBoss,
       name: name.trim(),
+      speciesName: selectedSpecies ?? combatant?.speciesName,
       level,
       baseStats,
       types: selectedTypes,
@@ -336,6 +338,10 @@ const newHP = Math.min(priorHP, maxHP);
       <DialogHeading>
           {mode === "add" ? "Add" : "Edit"} {contextLabel}
         </DialogHeading>
+        <div className="reference-facts">
+          {(selectedSpecies || combatant?.speciesName || combatant?.name) && <ReferenceButton kind="species" name={selectedSpecies || combatant?.speciesName || combatant?.name}>Species</ReferenceButton>}
+          {abilityName && <ReferenceButton kind="ability" name={abilityName}/>}
+        </div>
 
         <div className="grid grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto pr-2">
           {/* LEFT COLUMN */}
@@ -801,6 +807,7 @@ const newHP = Math.min(priorHP, maxHP);
           onFlashDamage={onFlashDamage}
           defaultAttackerId={combatant?.uid}
           defaultAttackerName={combatant?.name ?? null}
+          moveName={selectedMoveDetails?.name}
           defaultMoveType={selectedMoveDetails?.type ?? null}
           defaultMoveCategory={selectedMoveDetails?.category ?? null}
           weather={weather}

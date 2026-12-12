@@ -1,3 +1,5 @@
+import { ReferenceButton } from "../references/ReferenceNavigation";
+import { CombatantReferences } from "../references/ReferenceContent";
 import { AbilityAtAction } from "@/components/AbilityNotice";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ interface DamageCalculatorModalProps {
   stabMultiplier: number;
   effectivityScaling: string;
   onFlashDamage: (indices: number[]) => void;
+  moveName?: string;
   defaultAttackerName?: string | null;
   defaultMoveType?: string | null;
   defaultMoveCategory?: string | null;
@@ -97,6 +100,7 @@ export default function DamageCalculatorModal({
   stabMultiplier,
   effectivityScaling,
   onFlashDamage,
+  moveName,
   defaultAttackerName = null,
   defaultMoveType,
   defaultMoveCategory = null,
@@ -529,9 +533,11 @@ export default function DamageCalculatorModal({
           <div className="mt-4 bg-gray-800 p-2 rounded">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-md font-bold">Damage Preview</h3>
+              {moveName && <ReferenceButton kind="move" name={moveName}/>}
               <span className="text-xs text-gray-300">Weather: {getWeatherDisplay(activeWeather)}</span>
             </div>
 
+            {attacker && <CombatantReferences member={attacker}/>}
             {weatherReminder && (
               <p className="text-xs text-gray-300 mb-2">{weatherReminder}</p>
             )}
@@ -611,6 +617,7 @@ export default function DamageCalculatorModal({
                     </span>
                   )}
                   </p>
+                  {defender && <CombatantReferences member={defender}/>}
                   {calculation && <details className="calc-explanation">
                     <summary>Calculation for {defender.name}</summary>
                     <p>Power {movePower} · Attack {calculation.attack} · Defense {calculation.defense}</p>

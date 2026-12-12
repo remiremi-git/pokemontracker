@@ -215,3 +215,22 @@
 .advanced-fields [aria-pressed=true] {background:#224536;color:#a4edc2}
 .battle-console kbd {margin-left:4px;opacity:.72;font:inherit;font-size:11px}
 .apply-notice:empty {display:none}
+
+.reference-root {position:relative}
+.open-reference-library {display:flex;align-items:center;gap:6px;color:#a9e1f4;font-size:13px}
+.reference-heading,.reference-facts,.reference-search {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.reference-heading {justify-content:space-between;margin-bottom:10px}
+.reference-heading h2 {margin:0}
+.reference-content {display:grid;gap:7px}
+.reference-split {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.reference-text {white-space:pre-wrap;overflow-wrap:anywhere}
+.reference-text p + p {margin-top:5px}
+.reference-text a,.reference-content a,.reference-link {color:#a9e1f4;text-decoration:underline;text-underline-offset:2px}
+.combatant-references {padding-block:3px;font-size:12px}
+.reference-results {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-block:10px}
+.reference-source {color:var(--muted-text);font-size:12px;margin-bottom:7px}
+.reference-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.reference-stats div {background:#22323a;padding:6px;border-radius:5px}
+.reference-stats dt {color:var(--muted-text);font-size:12px}
+.reference-search input,.reference-search select {padding:5px 8px;border:1px solid var(--line)}
+@media(max-width:760px) {.reference-split {grid-template-columns:1fr}}

@@ -2,7 +2,7 @@
 import { ConfirmAction } from "../modals/ConsoleDialog";
 
 import React, { useMemo, useState, useEffect, useRef } from "react";
-import { MoveReference } from "../modals/MoveDetailsModal";
+import { ReferenceButton } from "../references/ReferenceNavigation";
 import EditCombatantModal from "../modals/EditCombatantModal";
 import { AbilityEffect, Points, StatusControl, TypeBadges } from "../ParticipantControls";
 
@@ -48,7 +48,6 @@ export default function ReservePanel(props: any) {
       ? noncombatants.filter((mon: any) => mon.trainerId === swappingTrainerId)
       : noncombatants;
 
-  const [referenceName, setReferenceName] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const editingNoncombatant = noncombatants.find((member: any) => member.uid === editingUid);
@@ -297,7 +296,7 @@ export default function ReservePanel(props: any) {
 
   return <div className="reserve-panel" hidden={drawerState === "closed"}>
     {drawerState !== "closed" && <div>
-      <div className="roster-tools"><button aria-label="Close reserves" onClick={() => { setReferenceName(null); setDrawerState("closed"); props.setSwappingCombatantIndex(null); }}>← Initiative</button>
+      <div className="roster-tools"><button aria-label="Close reserves" onClick={() => { setDrawerState("closed"); props.setSwappingCombatantIndex(null); }}>← Initiative</button>
         <button onClick={() => setShowAddModal(true)}>+ Add Noncombatant</button>
         <button onClick={onOpenAddTrainer}>+ Add Trainer</button></div>
       <div className="reserve-toolbar"><input aria-label="Filter by trainer" placeholder="Filter by trainer..." value={trainerFilter} onChange={e=>setTrainerFilter(e.target.value)}/>
@@ -325,9 +324,10 @@ export default function ReservePanel(props: any) {
             const idx=getGlobalIndex(mon);
             return <article key={getStableKey(mon)} className="reserve-member"><header><strong>{mon.name}</strong><TypeBadges types={mon.types}/>
               <button aria-label={"Edit "+mon.name} onClick={()=>setEditingUid(mon.uid)}>Edit</button></header>
+              <ReferenceButton kind="species" name={mon.speciesName || mon.name}>Species</ReferenceButton>
               {mon.ability && <AbilityEffect name={mon.ability}/>}
               {mon.moves?.length > 0 && <div className="reserve-moves" aria-label={mon.name + " moves"}>
-                {mon.moves.map((move: string) => <button key={move} onClick={() => setReferenceName(move)}>{move}</button>)}
+                {mon.moves.map((move: string) => <ReferenceButton key={move} kind="move" name={move}/>)}
               </div>}
               <div className="reserve-toolbar">{(["HP","PP"] as const).map(kind=><span key={kind}>{kind} <Points label={kind} name={mon.name} value={mon.totalStats[kind]} max={mon.totalStats["max"+kind]} change={n=>(kind==="HP"?updateNoncombatantHP:updateNoncombatantPP)(idx,n)}/></span>)}</div>
               <StatusControl name={mon.name} status={mon.status} change={(s,n)=>updateNoncombatantStatus(idx,s,n)}/>
@@ -337,7 +337,6 @@ export default function ReservePanel(props: any) {
           })}
         </section>;
       })}
-      {referenceName && <MoveReference name={referenceName} onClose={() => setReferenceName(null)}/>}
       <details className="reserve-cleanup"><summary>Cleanup</summary><button onClick={()=>setConfirmation({title:"Purge unassigned Pokémon?",message:"Remove Pokémon without a trainer from the campaign.",action:"Purge",apply:onPurgeUnassignedPokemon})}>Purge Unassigned Pokémon</button></details>
           {confirmation && <ConfirmAction title={confirmation.title} message={confirmation.message} action={confirmation.action}
             onCancel={()=>setConfirmation(null)} onConfirm={()=>{confirmation.apply();setConfirmation(null);}}/>}

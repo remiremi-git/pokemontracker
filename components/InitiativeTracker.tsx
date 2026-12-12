@@ -8,6 +8,8 @@ import { abilityNotice, type AbilityHolder, type AbilityNotice } from "@/lib/abi
 import { AbilityCard } from "./AbilityNotice";
 import { ConsoleDialog, DialogHeading } from "./modals/ConsoleDialog";
 import TurnDialog from "./modals/TurnDialog";
+import { OpenReferenceLibrary } from "./references/OpenReferenceLibrary";
+import { ReferenceLibrary } from "./references/ReferenceLibrary";
 import EncounterWorkspace from "./EncounterWorkspace";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
@@ -1083,11 +1085,12 @@ export default function InitiativeTracker() {
 
 
   return (
-    <div className="battle-console dark">
+    <div className="battle-console dark"><ReferenceLibrary>
       <header className="console-nav">
         <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker <span className="campaign-name">{campaign.campaigns.find(c => c.id === campaign.activeId)?.name}</span></div>
         {syncProgress && <span role="status" className="text-sm">{syncProgress}</span>}
         <nav aria-label="Encounter tools" className="utility-nav">
+          <OpenReferenceLibrary/>
           <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
           <button onClick={() => setShowHistory(true)}>History</button>
           <button onClick={() => setShowDamageModal(true)}>Damage Calculator</button>
@@ -1465,7 +1468,7 @@ export default function InitiativeTracker() {
         onImport={campaign.importCampaign}
         error={campaign.error}
       />
-    </div>
+    </ReferenceLibrary></div>
   );
 }
 

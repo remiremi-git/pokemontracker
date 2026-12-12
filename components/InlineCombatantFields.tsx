@@ -2,6 +2,8 @@ import {useId, useState} from "react";
 import {useAllNatures} from "@/lib/useAllNatures";
 import {buildNatureMap, applyNatureToBaseStats} from "@/lib/natureUtils";
 import computeDerivedStats from "@/lib/computeDerivedStats";
+import {volatileStatuses} from "@/lib/referenceStatus";
+import {ReferenceButton} from "./references/ReferenceNavigation";
 import {POKEMON_TYPES} from "@/lib/damageRules";
 
 export function InlineField({label, value, save, choices, display, numeric}: {
@@ -69,14 +71,12 @@ export function CombatantBuildFields({member, save, duplicate}: {member:Build;sa
   </details>;
 }
 
-const volatileStatuses = ["Confused","Cursed","Embargoed","Flinched","Identified","Immobilized","Infatuated",
-  "Slowed","Trapped","Grabbed","Bleeding","Frightened","Weakened"];
 type Status = {name:string;turns?:number};
 export function VolatileStatuses({statuses, change}: {statuses:Status[];change:(next:Status[])=>void}) {
   const [adding,setAdding]=useState(false);
   return <div className="volatile-inline">
     {statuses.map(status=><div className="volatile-chip" key={status.name}>
-      {status.name}{status.turns !== undefined && status.name!=="Flinched" && <InlineField label={status.name+" turns"}
+      <ReferenceButton kind="status" name={status.name}/>{status.turns !== undefined && status.name!=="Flinched" && <InlineField label={status.name+" turns"}
         value={String(status.turns)} numeric save={value=>{if(Number(value)>=1)change(statuses.map(s=>s.name===status.name ? {...s,turns:Number(value)} : s));}}/>}
       <button type="button" aria-label={"Remove "+status.name} onClick={()=>change(statuses.filter(s=>s.name!==status.name))}>×</button>
     </div>)}
@@ -84,7 +84,7 @@ export function VolatileStatuses({statuses, change}: {statuses:Status[];change:(
       const name=event.target.value;
       change([...statuses,{name, turns:["Identified","Grabbed"].includes(name) ? undefined : name==="Flinched" ? 1 : 3}]);
       setAdding(false);
-    }}><option value="" disabled>Choose volatile status</option>{volatileStatuses.filter(name=>!statuses.some(s=>s.name===name)).map(name=><option key={name}>{name}</option>)}</select>
+    }}><option value="" disabled>Choose volatile status</option>{Object.keys(volatileStatuses).filter(name=>!statuses.some(s=>s.name===name)).map(name=><option key={name}>{name}</option>)}</select>
     : <button type="button" onClick={()=>setAdding(true)}>+ Volatile status</button>}
   </div>;
 }

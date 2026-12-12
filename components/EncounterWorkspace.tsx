@@ -6,7 +6,8 @@ import { ChevronRight, Layers3, Plus, Zap } from "lucide-react";
 import { effectiveSpeed } from "@/lib/encounterOrder";
 import { useAllMoves } from "@/lib/useAllMoves";
 import DamageCalculator, { type WeatherState } from "./modals/DamageCalculatorModal";
-import { renderTextWithLinks } from "./modals/MoveDetailsModal";
+import { MoveReferenceContent } from "./references/ReferenceContent";
+import { ReferenceButton } from "./references/ReferenceNavigation";
 
 import { EditablePoints, TypeBadges, AbilityEffect, StatusControl } from "./ParticipantControls";
 import { calculateModifiedStat } from "@/lib/calculateModifiedStat";
@@ -57,7 +58,7 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
     else lastMoveButton.current?.focus({preventScroll:true});
   }, [moveName]);
   const move = moves.find(entry => entry.name.toLowerCase() === moveName?.toLowerCase());
-  const statuses = [member.status?.name, ...(member.secondaryStatuses ?? []).map(s => s.name)].filter(Boolean);
+  const statuses = [member.status?.name, ...(member.secondaryStatuses ?? []).map(s => s.name)].filter((status): status is string => !!status);
   return <section className="deck inspection" data-move-open={moveName!==null} aria-label="Participant details">
     <header className="identity-head">
       <div className="member-kicker">{index === props.activeIndex ? "Active turn" : "Inspecting"} <span>·</span> Lv. {member.level ?? "—"}</div>
@@ -68,10 +69,10 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         <button onClick={()=>props.swap(index)}>Swap</button>
         <button onClick={()=>props.directDamage(index)} aria-keyshortcuts="D">Direct damage</button>
         <button onClick={()=>props.remove(index)}>Remove</button>
-      </div></div>{member.speciesName && member.speciesName !== member.name && <small>{member.speciesName}</small>}
+      </div></div><ReferenceButton kind="species" name={member.speciesName || member.name}>{member.speciesName && member.speciesName !== member.name ? member.speciesName : "Species"}</ReferenceButton>
       <div className="tags"><TypeBadges types={member.types}/>
         {member.isBoss && <span>Boss</span>}{member.isMinion && <span>Minion</span>}
-        {statuses.map(s => <span key={s} className="status-tag">{s}</span>)}</div>
+        {statuses.map(s => <ReferenceButton key={s} kind="status" name={s} className="reference-link status-tag"/>)}</div>
     </header><div className="inspection-body">
       {moveName === null ? <>
         <div className="readouts">
@@ -108,13 +109,10 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         <div className="move-heading"><h3 tabIndex={-1} ref={moveHeading}>{moveName}</h3><button onClick={() => selectMove(null)}>Back to moves</button></div>
         {move ? <>
           <details className="reference" open><summary>Move reference · {move.type} / {move.category}</summary><div className="reference-body">
-            <div className="move-meta">PP {move.ppCost ?? "—"} {renderTextWithLinks(move.range)}</div>
-            {renderTextWithLinks(move.effect)}
-            {[move.tier1, move.tier2, move.tier3].map((tier, i) => tier && <div key={i}><b>Tier {i + 1}</b>{renderTextWithLinks(tier)}</div>)}
-            {move.tags?.length > 0 && <div>{renderTextWithLinks(move.tags.join(" · "))}</div>}
+            <MoveReferenceContent move={move}/>
           </div></details>
           <DamageCalculator isOpen embedded compact
-            combatants={props.members} defaultAttackerId={member.uid} defaultMoveType={move.type} defaultMoveCategory={move.category}
+            combatants={props.members} moveName={move.name} defaultAttackerId={member.uid} defaultMoveType={move.type} defaultMoveCategory={move.category}
             stabMultiplier={props.stabMultiplier} effectivityScaling={props.effectivityScaling} weather={props.weather}
             applyDamage={props.applyDamage} onFlashDamage={props.flash}
             onLogHistory={entry => { props.log({...entry, title: move.name}); setNotice(move.name + " applied."); selectMove(null); }}

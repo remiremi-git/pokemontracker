@@ -13,7 +13,26 @@ export function createCatalogClient<T>(key: "moves" | "abilities", request = fet
   const initial: CatalogSnapshot<T> = {
     items: [], loading: true, error: false, source: null, updatedAt: null,
   };
+  const storageKey = "pokemon-tracker:reference-catalog:" + key + ":v1";
   let snapshot = initial;
+
+  function readSavedSnapshot(): CatalogSnapshot<T> | null {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+      if (!Array.isArray(saved?.items) || !saved.items.every((item: T & {name?: string}) => typeof item?.name === "string")) return null;
+      return {...initial, items:saved.items, source:"cached", updatedAt:saved.updatedAt ?? null};
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSnapshot(items: T[], updatedAt: number | null) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({items, updatedAt}));
+    } catch {
+      // The in-memory catalog still works when storage is full or disabled.
+    }
+  }
   let pending: Promise<CatalogSnapshot<T>> | undefined;
   let pendingForce = false;
   let lastAttempt = 0;
@@ -32,7 +51,7 @@ export function createCatalogClient<T>(key: "moves" | "abilities", request = fet
 
     pendingForce = force;
     pending = Promise.resolve().then(async () => {
-      update({ ...snapshot, loading: true });
+      update({ ...(snapshot.source ? snapshot : readSavedSnapshot() ?? snapshot), loading: true });
       try {
         const response = await request("/api/all-" + key, force ? {
           method: "POST",
@@ -42,6 +61,10 @@ export function createCatalogClient<T>(key: "moves" | "abilities", request = fet
         if (!response.ok) throw new Error("Catalog request failed");
         const data = await response.json();
         if (!Array.isArray(data[key]) || data.unavailable) throw new Error("Catalog unavailable");
+        if (data.source === "bundled" && snapshot.source === "cached") {
+          return update({...snapshot, loading:false, error:true});
+        }
+        if (data.source !== "bundled") saveSnapshot(data[key], data.updatedAt ?? null);
         return update({
           items: data[key],
           loading: false,
