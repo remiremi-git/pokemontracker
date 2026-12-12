@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderEncounter } from "@/lib/encounterOrder";
 import EncounterWorkspace from "./EncounterWorkspace";
-import CombatantsTable from "@/components/tables/combatantstable";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
 import NextTurnOverrideModal from "./modals/NextTurnOverrideModal";
@@ -14,10 +13,8 @@ import StatStageModifierModal from "@/components/modals/StatStageModifierModal";
 import DirectDamageModal from "@/components/modals/DirectDamageModal";
 import DamageCalculatorModal from "@/components/modals/DamageCalculatorModal";
 import SettingsModal from "./modals/SettingsModal";
-import NoncombatantDrawer from "./tables/noncombatantsdrawer";
+import ReservePanel from "./tables/noncombatantsdrawer";
 import SecondaryStatusModal from "./modals/SecondaryStatusModal";
-import AbilityDetailsModal from "@/components/modals/AbilityDetailsModal";
-import { useAbilityDetails } from "@/lib/useAbilityDetails";
 import HistoryModal, { HistoryEntry } from "@/components/modals/HistoryModal";
 import AddTrainerModal from "@/components/modals/AddTrainerModal";
 
@@ -392,12 +389,9 @@ export default function InitiativeTracker() {
   const editingCombatantIndex = indexOfId(editingCombatantId);
   const setEditingCombatantIndex = (idx: number | null) => setEditingCombatantId(idx === null ? null : combatants[idx]?.uid ?? null);
   const [showSettings, setShowSettings] = useState(false);
-  const [showAbilityDetails, setShowAbilityDetails] = useState(false);
-  const [selectedAbilityName, setSelectedAbilityName] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showAddTrainerModal, setShowAddTrainerModal] = useState(false);
 
-  const { ability, loading: abilityLoading, fetchAbility } = useAbilityDetails();
 
   // ========== Modal Controls ==========
   const [showAddModal, setShowAddModal] = useState(false);
@@ -1013,11 +1007,6 @@ export default function InitiativeTracker() {
     );
   }
 
-  function openAbilityDetails(name: string) {
-    setSelectedAbilityName(name);
-    setShowAbilityDetails(true);
-    fetchAbility(name);
-  }
 
   function addHistoryEntry(title: string, lines: string[]) {
     setHistoryEntries((prev) => [
@@ -1071,13 +1060,14 @@ export default function InitiativeTracker() {
   return (
     <div className="battle-console dark">
       <header className="console-nav">
-        <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker</div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker <span className="campaign-name">{campaign.campaigns.find(c => c.id === campaign.activeId)?.name}</span></div>
         {syncProgress && <span role="status" className="text-sm">{syncProgress}</span>}
         <nav aria-label="Encounter tools" className="utility-nav">
           <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
           <button onClick={() => setShowHistory(true)}>History</button>
           <button onClick={() => setShowDamageModal(true)}>Damage Calculator</button>
           <button onClick={() => setShowSettings(true)}>Settings</button>
+          <button onClick={healAllCombatants}>Heal All</button><button onClick={endCombat}>End Combat</button>
         </nav>
       </header>
       {campaign.isHydrating && <div role="status">Loading campaign…</div>}
@@ -1090,15 +1080,6 @@ export default function InitiativeTracker() {
         </div>
       ) : null}
 
-      <header className="encounter-banner">
-        <div><p>{campaign.campaigns.find(c => c.id === campaign.activeId)?.name ?? "Encounter"}</p><h1>Battle console</h1></div>
-        <div className="turn-strip"><div><small>Round {round}</small>
-          <strong>{combatants[activeIndex]?.name ?? (round ? "Choose next combatant" : "Preparing encounter")}</strong></div>
-          <button disabled={!combatants.length} onClick={round ? openNextTurn : beginBattle}>
-            {round ? "Next Turn" : "Begin Battle"}
-          </button>
-        </div>
-      </header>
       <details className="weather-bar"><summary>Field conditions · {weather.type}{weather.type !== "None" && (weather.isPermanent ? " · Permanent" : " · " + weather.turnsRemaining + " turns")}</summary>
         <div className="ml-auto flex items-center gap-3 bg-black/20 border border-white/20 rounded px-3 py-2">
           <div className="text-white text-sm font-semibold">Weather</div>
@@ -1179,8 +1160,22 @@ export default function InitiativeTracker() {
         </div>
       </details>
 
-      {/* Noncombatant Drawer */}
-      <NoncombatantDrawer
+      <EncounterWorkspace key={campaign.activeId} damaged={damageFlashIndices}
+        members={combatants} activeIndex={activeIndex} taken={turnsTakenThisRound} reserveCount={noncombatants.length}
+        trainerName={getTrainerNameById} add={() => setShowAddModal(true)} reserves={() => setDrawerState("full")}
+        edit={setEditingCombatantIndex} directDamage={setDamageTargetIndex} round={round} next={round ? openNextTurn : beginBattle} reservesOpen={drawerState !== "closed"}
+        points={(i,k,n)=>(k==="HP"?updateHP:updatePP)(i,n)}
+        acted={(uid,checked)=>setAppState(prev=>{
+          const index=prev.combatants.findIndex(c=>c.uid===uid);
+          if(index<0 || !prev.round) return prev;
+          const taken=new Set(prev.turnsTakenThisRound);
+          if(checked) taken.add(index); else taken.delete(index);
+          return {...prev, turnsTakenThisRound:[...taken]};
+        })}
+        stage={(id,stat)=>{setSelectedCombatantId(id);setSelectedStat(stat);}}
+        status={handleStatusChange} volatile={openStatusModal} remove={setRemoveIndex}
+        swap={i=>{setSwappingCombatantIndex(i);setDrawerState("full");}}
+        reservePanel={<ReservePanel
         drawerState={drawerState}
         setDrawerState={setDrawerState}
         noncombatants={noncombatants}
@@ -1267,44 +1262,9 @@ export default function InitiativeTracker() {
           setSwappingCombatantIndex(null);
           setDrawerState("closed");
         }}
-      />
-
-      <EncounterWorkspace key={JSON.stringify([campaign.activeId, combatants[activeIndex]?.uid, round])}
-        members={combatants} activeIndex={activeIndex} taken={turnsTakenThisRound} reserveCount={noncombatants.length}
-        trainerName={getTrainerNameById} add={() => setShowAddModal(true)} reserves={() => setDrawerState("full")}
-        edit={setEditingCombatantIndex} directDamage={setDamageTargetIndex} ability={openAbilityDetails}
+      />}
         weather={weather} stabMultiplier={stabMultiplier} effectivityScaling={effectivityScaling}
         applyDamage={applyDamage} flash={handleFlashDamage} log={entry => addHistoryEntry(entry.title, entry.lines)}/>
-      <details className="table-tools"><summary>Roster management</summary>
-        <div className="panel-actions"><button onClick={healAllCombatants}>Heal All</button>
-          <button onClick={endCombat}>End Combat</button></div>
-        <div className="overflow-x-auto mt-3">
-
-      <CombatantsTable
-        combatants={combatants}
-        activeIndex={activeIndex}
-        turnsTakenThisRound={turnsTakenThisRound}
-        inCombat={round > 0}
-        onOpenAbilityDetails={openAbilityDetails}
-        setRemoveIndex={setRemoveIndex}
-        setSelectedStat={setSelectedStat}
-        setSelectedCombatantId={setSelectedCombatantId}
-        updateHP={updateHP}
-        updatePP={updatePP}
-        handleStatusChange={handleStatusChange}
-        setDamageTargetIndex={setDamageTargetIndex}
-        setEditingCombatantIndex={setEditingCombatantIndex}
-        isDrawerOpen={drawerState !== "closed"}
-        setSwappingCombatantIndex={setSwappingCombatantIndex}
-        setDrawerState={setDrawerState}
-        swappingCombatantIndex={swappingCombatantIndex}
-        updateSecondaryStatuses={updateSecondaryStatuses}
-        openStatusModal={openStatusModal}
-        damageFlashIndices={damageFlashIndices}
-      />
-
-        </div>
-      </details>
 
       {/* Remove Combatant Modal */}
       <RemoveCombatantModal
@@ -1443,15 +1403,6 @@ export default function InitiativeTracker() {
         />
       )}
 
-      <AbilityDetailsModal
-        isOpen={showAbilityDetails}
-        onClose={() => {
-          setShowAbilityDetails(false);
-          setSelectedAbilityName(null);
-        }}
-        ability={ability}
-        loading={abilityLoading || (showAbilityDetails && !ability && !!selectedAbilityName)}
-      />
 
       <HistoryModal
         isOpen={showHistory}

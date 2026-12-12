@@ -53,7 +53,7 @@ export default function RemoveCombatantModal({
               className="bg-yellow-400 hover:bg-yellow-500 text-black w-1/2"
               onClick={onSaveToDrawer}
             >
-              Save to Drawer
+              Return to reserves
             </Button>
           )}
         </div>

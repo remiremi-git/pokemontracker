@@ -100,3 +100,32 @@
 .turn-dialog {margin:auto;width:min(390px,94vw);background:var(--panel);color:#eff4f4;border:1px solid #52646e;border-radius:12px;padding:20px}
 .turn-dialog h2 {font-size:20px;font-weight:650;letter-spacing:-.035em;margin-bottom:15px}
 .turn-dialog::backdrop {background:rgb(6 13 18 / .63)}
+
+.console-nav .campaign-name {padding-left:12px;border-left:1px solid var(--line);color:var(--muted-text);font-weight:500}
+.weather-bar {padding:10px 0;margin-bottom:0}
+.roster .turn-strip {display:flex;justify-content:space-between;padding-block:8px}
+.identity-head {padding:12px 20px;border-bottom:1px solid var(--line)}
+.identity-head h2 {display:inline-block;margin-right:10px;font-size:24px;font-weight:650}
+.identity-head .tags {display:inline-flex;margin-left:8px}
+.type-badges,.tags>.type-badges {display:inline-flex;align-items:center;gap:3px;padding:0;border:0}
+.type-badges img {width:auto;height:15px;image-rendering:pixelated}
+.inspection-body {max-height:calc(100vh - 225px)}
+.order-row {grid-template-columns:36px minmax(85px,1fr) minmax(65px,.55fr) minmax(65px,.55fr) 32px;padding-inline:12px}
+.member-row {min-height:53px}
+.member-row[data-selected=true] {background:#203139}
+.member-name {text-align:left}
+.speed small {display:block;font-size:10px;color:#f0c783}
+.points {display:inline-flex;align-items:center;gap:3px}.points input,.status-controls input {width:3.2rem}
+.points small {white-space:nowrap}
+.points input,.status-controls :is(input,select),.reserve-toolbar input {border:1px solid var(--line);background:#102028;color:#eff5f5;padding:3px;border-radius:4px}
+.roster-tools,.reserve-toolbar,.status-controls,.reserve-member header,.stat-grid {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.roster-tools,.reserve-group,.reserve-cleanup,.reserve-panel>.reserve-toolbar {padding:10px 12px}
+.roster-tools button,.reserve-toolbar button,.reserve-member button,.stat-grid button,.reserve-cleanup button {border:1px solid var(--line);padding:4px 8px;border-radius:5px;font-size:13px}
+.roster-tools button {display:inline-flex;align-items:center;gap:5px}
+.stat-grid,.status-controls,.reserve-toolbar,.reserve-member header {margin-block:8px}
+.reserve-panel {padding:0 10px 10px}.reserve-group,.reserve-member {border-top:1px solid var(--line)}.reserve-member {padding:8px}
+.panel-actions {flex-wrap:wrap}
+.ability-wrap {display:inline-block;position:relative}
+.ability-effect {display:block;position:absolute;z-index:5;left:0;bottom:100%;width:min(330px,55vw);max-height:220px;overflow:auto;border:1px solid #536570;background:#1e3039;padding:10px;border-radius:6px;box-shadow:0 4px 16px #0008}
+
+.member-row[data-damaged="true"] .points:first-of-type input { background-color: #883b41; }
