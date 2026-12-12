@@ -498,7 +498,7 @@ export default function DamageCalculatorModal({
                 checked={ignoreStatus}
                 onChange={() => setIgnoreStatus(!ignoreStatus)}
               />
-              Ignore Status (Burn/Frostbite stat drops)
+              Ignore outgoing status penalties (Burn, Frostbite, Weakened)
             </label>
 
             <div className="flex items-center justify-between gap-3">
@@ -598,6 +598,7 @@ export default function DamageCalculatorModal({
                   {!ignoreStatus && attackerStatus === "Frostbite" && getDamageStatKeys().attackStat === "SpecialAttack" && (
                     <span className="text-cyan-300 ml-1">(Frostbitten – Sp. Atk halved)</span>
                   )}
+                  {calculation?.weakened === 0.5 && <span className="text-orange-300 ml-1">(Weakened · half outgoing damage)</span>}
                   {isDrowsy(defender) && (
                     <span className="text-pink-400 ml-1">(Drowsy – +50% damage)</span>
                   )}
@@ -614,7 +615,7 @@ export default function DamageCalculatorModal({
                     <summary>Calculation for {defender.name}</summary>
                     <p>Power {movePower} · Attack {calculation.attack} · Defense {calculation.defense}</p>
                     <p>Base {Number(calculation.base.toFixed(2))} × STAB {calculation.stab} × Weather {calculation.weather}
-                      {" × Type "}{calculation.effectiveness} × Critical {calculation.critical} × Drowsy {calculation.drowsy}</p>
+                      {" × Type "}{calculation.effectiveness} × Critical {calculation.critical} × Drowsy {calculation.drowsy}{calculation.weakened === 0.5 && " × Weakened 0.5"}</p>
                     <p>Rounded damage {calculation.damage}{(multiplier ?? 1) > 1 && " × Minion " + multiplier} = {damage} HP</p>
                   </details>}
                   {stageEntries.length > 0 && (

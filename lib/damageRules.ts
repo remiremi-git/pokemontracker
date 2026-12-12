@@ -212,10 +212,11 @@ export function explainDamage(attacker: any, defender: any, options: DamageOptio
   }
   const critical = crit ? 2 : 1;
   const drowsy = isDrowsy(defender) ? 1.5 : 1;
-  const raw = base * stab * weatherOff.mult * eff * critical * drowsy;
+  const weakened = !ignoreStatus && hasStatus(attacker, "Weakened") ? 0.5 : 1;
+  const raw = base * stab * weatherOff.mult * eff * critical * drowsy * weakened;
   return {
     damage: eff === 0 ? 0 : Math.max(1, Math.round(raw)),
-    base, attack: A, defense: D, stab, weather: weatherOff.mult, effectiveness: eff, critical, drowsy,
+    base, attack: A, defense: D, stab, weather: weatherOff.mult, effectiveness: eff, critical, drowsy, weakened,
   };
 }
 

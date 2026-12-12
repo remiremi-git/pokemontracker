@@ -186,3 +186,32 @@
 .campaign-progress {color:var(--signal);font-size:13px;margin-top:2px}
 .reserve-moves {display:flex;flex-wrap:wrap;gap:5px;margin-block:8px}
 .reserve-moves button {color:#a9e1f4}
+
+.participant-identity,.participant-meta,.participant-actions,.type-edit,.volatile-inline,.volatile-chip,.inline-editor {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.participant-identity {margin-block:4px;gap:10px}
+.participant-name {font-size:23px;font-weight:680}
+.participant-actions {margin-left:auto}
+.participant-actions button,.inline-field,.advanced-fields button,.volatile-inline button,.section-label button {border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.participant-name .inline-field {border-color:transparent;padding-left:0}
+.participant-actions button:hover,.inline-field:hover,.advanced-fields button:hover,.volatile-inline button:hover {border-color:var(--signal);color:var(--signal)}
+.participant-actions button {font-size:11px}
+.inline-editor input,.volatile-inline select {border:1px solid #506a74;background:#111d23;border-radius:4px;padding:3px 5px;min-width:0;max-width:100%;font-size:13px}
+.inline-editor input[type=number] {width:5rem}
+.participant-meta {margin-top:6px;font-size:13px}
+.participant-meta .ability-link {margin:0}
+.inspection[data-move-open=false] .inspection-body {max-height:none;overflow:visible;padding:8px 14px 12px}
+.inspection .move-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:4px}
+.inspection .move-list button {padding:4px 7px;font-size:13px;gap:5px}
+.inspection .move-list button b {overflow-wrap:anywhere}
+.inspection .move-list button small {display:none}
+.inspection .readouts {margin-bottom:6px;padding-bottom:5px}
+.inspection .stat-grid {margin-block:6px;grid-template-columns:repeat(auto-fit,minmax(85px,1fr))}
+.inspection .stat-control {padding:3px 5px}
+.volatile-inline {margin-top:5px;font-size:12px}
+.volatile-chip {background:#40392c;color:#ffdfab;border-radius:5px;padding:2px 5px}
+.participant-advanced {border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:13px}
+.advanced-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:5px;margin-top:6px}
+.advanced-fields .type-edit {grid-column:1/-1}
+.advanced-fields [aria-pressed=true] {background:#224536;color:#a4edc2}
+.battle-console kbd {margin-left:4px;opacity:.72;font:inherit;font-size:11px}
+.apply-notice:empty {display:none}

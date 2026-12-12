@@ -313,3 +313,19 @@ test("derived stats, legacy fractions, stage modifiers and special criticals use
   assert.equal(explainDamage(attacker, defender, {...options, crit:true}).attack, 9);
   assert.equal(explainDamage(attacker, defender, {...options, crit:true, ignoreStatus:true}).attack, 19);
 });
+
+test("Weakened halves outgoing damage for both categories and respects Ignore Status", () => {
+  const { explainDamage } = require("../lib/damageRules.ts");
+  const attacker = {level:25, totalStats:{Attack:30, SpecialAttack:30}, secondaryStatuses:[{name:"Weakened",turns:2}]};
+  const defender = {types:["Normal"], totalStats:{Defense:20, SpecialDefense:20}};
+  for (const isPhysical of [true,false]) {
+    const options = {attackStat:isPhysical ? "Attack" : "SpecialAttack", defenseStat:isPhysical ? "Defense" : "SpecialDefense",
+      isPhysical, moveType:"Fire", movePower:100, weather:normalizeWeather(), crit:false, ignoreStatus:false,
+      stabMultiplier:1, overrideEffectivity:"Auto", effectivityScaling:"Strong"};
+    const unpenalized = explainDamage(attacker,defender,{...options,ignoreStatus:true});
+    const result = explainDamage(attacker,defender,options);
+    assert.equal(result.weakened,0.5);
+    assert.equal(result.damage,Math.round(unpenalized.base/2));
+    assert.equal(explainDamage(attacker,defender,{...options,overrideEffectivity:"Immune"}).damage,0);
+  }
+});

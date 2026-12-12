@@ -18,7 +18,6 @@ import DirectDamageModal from "@/components/modals/DirectDamageModal";
 import DamageCalculatorModal from "@/components/modals/DamageCalculatorModal";
 import SettingsModal from "./modals/SettingsModal";
 import ReservePanel from "./tables/noncombatantsdrawer";
-import SecondaryStatusModal from "./modals/SecondaryStatusModal";
 import HistoryModal, { HistoryEntry } from "@/components/modals/HistoryModal";
 import AddTrainerModal from "@/components/modals/AddTrainerModal";
 
@@ -406,9 +405,6 @@ export default function InitiativeTracker() {
   const suggestedNextIndex = indexOfId(suggestedNextId);
   const chosenNextIndex = indexOfId(chosenNextId);
 
-  const [editingCombatantId, setEditingCombatantId] = useState<string | null>(null);
-  const editingCombatantIndex = indexOfId(editingCombatantId);
-  const setEditingCombatantIndex = (idx: number | null) => setEditingCombatantId(idx === null ? null : combatants[idx]?.uid ?? null);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showAddTrainerModal, setShowAddTrainerModal] = useState(false);
@@ -427,22 +423,15 @@ export default function InitiativeTracker() {
   // ========== Stat Modifier State ==========
 
   // secondary status modal
-  const [secondaryStatusModalId, setSecondaryStatusModalId] = useState<string | null>(null);
-  const secondaryStatusModalIndex = indexOfId(secondaryStatusModalId);
-  const setSecondaryStatusModalIndex = (idx: number | null) => setSecondaryStatusModalId(idx === null ? null : combatants[idx]?.uid ?? null);
-  const openStatusModal = (index: number) => setSecondaryStatusModalIndex(index);
-  const closeStatusModal = () => setSecondaryStatusModalIndex(null);
+  function editParticipant(uid: string, patch: Record<string,unknown>) {
+    setAppState(prev => orderEncounter(prev, prev.combatants.map(member =>
+      member.uid === uid ? {...member,...patch} : member)));
+  }
 
-  const updateSecondaryStatuses = (index: number, newStatuses: { name: string; turns?: number }[]) => {
-    setCombatants((prev) => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        secondaryStatuses: [...newStatuses],
-      };
-      return updated;
-    });
-  };
+  function duplicateParticipant(uid: string) {
+    const member = combatants.find(entry => entry.uid === uid);
+    if (member) addCombatantToList({...member, uid:undefined, id:undefined, notionId:undefined});
+  }
 
   function healAllCombatants() {
     setCombatants((prev) =>
@@ -1199,7 +1188,7 @@ export default function InitiativeTracker() {
       <EncounterWorkspace key={campaign.activeId} damaged={damageFlashIndices}
         members={combatants} activeIndex={activeIndex} taken={turnsTakenThisRound} reserveCount={noncombatants.length}
         trainerName={getTrainerNameById} add={() => setShowAddModal(true)} reserves={() => setDrawerState("full")}
-        edit={setEditingCombatantIndex} directDamage={setDamageTargetIndex} round={round} next={round ? openNextTurn : beginBattle} reservesOpen={drawerState !== "closed"}
+        edit={editParticipant} duplicate={duplicateParticipant} trainers={trainers} addTrainer={addTrainer} directDamage={setDamageTargetIndex} round={round} next={round ? openNextTurn : beginBattle} reservesOpen={drawerState !== "closed"}
         points={(i,k,n)=>(k==="HP"?updateHP:updatePP)(i,n)}
         acted={(uid,checked)=>setAppState(prev=>{
           const index=prev.combatants.findIndex(c=>c.uid===uid);
@@ -1209,7 +1198,7 @@ export default function InitiativeTracker() {
           return {...prev, turnsTakenThisRound:[...taken]};
         })}
         stage={adjustStage}
-        status={handleStatusChange} volatile={openStatusModal} remove={setRemoveIndex}
+        status={handleStatusChange} remove={setRemoveIndex}
         swap={i=>{setSwappingCombatantIndex(i);setDrawerState("full");}}
         reservePanel={<ReservePanel
         drawerState={drawerState}
@@ -1385,50 +1374,6 @@ export default function InitiativeTracker() {
           applyDamage={applyDirectDamage}
         />
       )}
-
-      {secondaryStatusModalIndex !== null && (
-        <SecondaryStatusModal
-          isOpen={true}
-          onClose={closeStatusModal}
-          combatant={combatants[secondaryStatusModalIndex]}
-          updateStatuses={(newStatuses: any) =>
-            updateSecondaryStatuses(secondaryStatusModalIndex, newStatuses)
-          }
-        />
-      )}
-
-      {editingCombatantIndex !== null && (
-        <EditCombatantModal
-          isOpen={true}
-          onClose={() => setEditingCombatantIndex(null)}
-          combatant={combatants[editingCombatantIndex]}
-          context="combatant"
-          onConfirm={(updatedCombatant: any) => {
-            checkFaint(combatants[editingCombatantIndex], updatedCombatant.totalStats.HP);
-            setAppState((prev) => {
-              const updatedCombatants = prev.combatants.map((c, i) =>
-                i === editingCombatantIndex ? updatedCombatant : c
-              );
-              return orderEncounter(prev, updatedCombatants);
-            });
-            setEditingCombatantIndex(null);
-          }}
-          onDuplicate={(duplicateCombatant: any) => {
-            addCombatantToList(duplicateCombatant);
-            setEditingCombatantIndex(null);
-          }}
-          trainers={trainers}
-          onAddTrainer={addTrainer}
-          combatants={combatants}
-          applyDamage={applyDamage}
-          stabMultiplier={stabMultiplier}
-          effectivityScaling={effectivityScaling}
-          onFlashDamage={handleFlashDamage}
-          weather={weather}
-          onLogHistory={(entry: { title: string; lines: string[] }) => addHistoryEntry(entry.title, entry.lines)}
-        />
-      )}
-
 
       <HistoryModal
         isOpen={showHistory}
