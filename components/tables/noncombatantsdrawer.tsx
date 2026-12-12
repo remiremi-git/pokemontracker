@@ -57,7 +57,8 @@ export default function NoncombatantDrawer(props: any) {
       : noncombatants;
 
   const [showAddModal, setShowAddModal] = useState(false);
-  const [editingNoncombatant, setEditingNoncombatant] = useState<any | null>(null);
+  const [editingUid, setEditingUid] = useState<string | null>(null);
+  const editingNoncombatant = noncombatants.find((member: any) => member.uid === editingUid);
   const [trainerFilter, setTrainerFilter] = useState("");
   const lastTrainerFilterRef = useRef("");
   const trainerFilterRef = useRef(trainerFilter);
@@ -587,7 +588,7 @@ export default function NoncombatantDrawer(props: any) {
                               <td className="p-2 text-white">
                                 <div className="flex items-start space-x-2">
                                   <button
-                                    onClick={() => setEditingNoncombatant(mon)}
+                                    onClick={() => setEditingUid(mon.uid)}
                                     className="mt-0.5 text-blue-400 hover:text-blue-600"
                                     title="Edit"
                                   >
@@ -786,16 +787,16 @@ export default function NoncombatantDrawer(props: any) {
           {editingNoncombatant && (
             <EditCombatantModal
               isOpen={true}
-              onClose={() => setEditingNoncombatant(null)}
+              onClose={() => setEditingUid(null)}
               combatant={editingNoncombatant}
               context="noncombatant"
               onConfirm={(updatedMon: any) => {
                 editNoncombatant(updatedMon);
-                setEditingNoncombatant(null);
+                setEditingUid(null);
               }}
               onDuplicate={(duplicateMon: any) => {
                 addNoncombatant(duplicateMon);
-                setEditingNoncombatant(null);
+                setEditingUid(null);
               }}
               trainers={trainers}
               onAddTrainer={onAddTrainer}

@@ -25,7 +25,7 @@ const { createFileSystemUploadTarget } = require("../packages/notion-sync/src/up
 const title = (name) => [{ plain_text: name }];
 const relation = (...ids) => ({ relation: ids.map((id) => ({ id })) });
 const page = (id) => ({
-  id, properties: { Name: { title: title(id) }, Trainer: relation("other", "linked"), Species: relation("species") },
+  id, properties: { Name: { title: title(id) }, Trainer: relation("other", "linked"), "Moves Known": relation(), Species: relation("species") },
 });
 
 test("roster selects the linked relation, follows pagination, and reads shared titles once", async () => {
@@ -56,7 +56,7 @@ test("a failed page or relation rejects the whole import while a valid empty que
   assert.deepEqual(await run(async () => Response.json({ results: [], has_more: false })), []);
   await assert.rejects(run(async (url) => url.endsWith("/query")
     ? Response.json({ results: [page("first")], has_more: false })
-    : new Response("", { status: 429 })), /429/);
+    : new Response("", { status: 429, headers: { "Retry-After": "9" } })), /429/);
   await assert.rejects(run(async (_url, input) => JSON.parse(input.body).start_cursor
     ? new Response("", { status: 504 })
     : Response.json({ results: [page("first")], has_more: true, next_cursor: "next" })), /504/);
@@ -171,4 +171,117 @@ test("extracted damage retains type immunities, weather, status, and critical be
   assert.equal(calculateDamage(attacker, defender, { ...opts, weather: { type: "Rain" } }), 25);
   assert.equal(calculateDamage({ ...attacker, status: { name: "Burn" } }, defender, opts), 28);
   assert.equal(calculateDamage(attacker, { ...defender, types: ["Ghost"] }, { ...opts, moveType: "Normal" }), 0);
+});
+
+test("warm catalogs resolve move IDs, paginated assignments stay on the correct Pokémon, and removed moves clear", async () => {
+  const { createRosterSync } = require("../packages/notion-sync/src/roster.ts");
+  const { fetchAllMovesFromNotion } = require("../packages/notion-sync/src/fetchers.ts");
+  const assignments = { ...relation("m-1"), id: "a%3Ab", has_more: true };
+  const mon = { id: "tuco", properties: { Name: {title:title(".Tuco.")}, Trainer:relation("linked"), "Moves Known":assignments } };
+  const mock = async url => {
+    if (url.endsWith("databases/moves/query")) return Response.json({results:["Bite","Flamethrower"].map((name,i)=>({
+      id:"m"+(i+1), properties:{Name:{title:title(name)}},
+    }))});
+    if (url.endsWith("databases/db/query")) return Response.json({results:[mon]});
+    if (url.includes("properties/a%3Ab")) {
+      const last=url.includes("start_cursor=");
+      return Response.json({results:[{relation:{id:last?"M-2":"m-1"}}],has_more:!last,next_cursor:last?null:"next"});
+    }
+    throw Error("Unexpected upstream title lookup");
+  };
+  await fetchAllMovesFromNotion({notionToken:"t",movesDatabaseId:"moves"},mock);
+  const sync=createRosterSync("t","db",{},mock);
+  const result=await sync(["linked"]);
+  assert.deepEqual(result.pokemon[0].moves,["Bite","Flamethrower"]);
+  assert.equal(result.metrics.titleReads,0);
+  assert.equal(result.metrics.cacheHits,2);
+  mon.properties["Moves Known"]=relation();
+  assert.deepEqual((await sync(["linked"])).pokemon[0].moves,[]);
+  delete mon.properties["Moves Known"];
+  await assert.rejects(sync(["linked"]),/Missing Moves Known/);
+});
+
+test("a long throttle checkpoints the exact cursor, keeps the roster untouched, and resumes once", async () => {
+  const { createRosterSync } = require("../packages/notion-sync/src/roster.ts");
+  const { readRosterSync } = require("../lib/readRosterSync.ts");
+  const calls=[];
+  const makeRow=(id,move)=>({ id,properties:{Name:{title:title(id)},Trainer:relation("linked"),"Moves Known":relation(move)} });
+  let interrupted=false;
+  const mock=async(url,init)=>{
+    if(url.endsWith("/query")){
+      const cursor=JSON.parse(init.body).start_cursor;
+      calls.push(cursor??"first");
+      if(!cursor)return Response.json({results:[makeRow("one","bite")],has_more:true,next_cursor:"next"});
+      if(!interrupted){interrupted=true;return Response.json({additional_data:{rate_limit_reason:"collection_router_too_many_requests"}},{status:429,headers:{"Retry-After":"7"}})}
+      return Response.json({results:[makeRow("two","flame")],has_more:false});
+    }
+    calls.push(url.split("/").pop());
+    return Response.json({properties:{Name:{title:title(url.endsWith("bite")?"Bite":"Flamethrower")}}});
+  };
+  const sync=createRosterSync("t","db",{},mock);
+  const saved={combatants:[],noncombatants:[],round:1,trainers:[{id:"x",notionId:"linked"}]};
+  let campaign=structuredClone(saved), commits=0;
+  const request=async()=>{
+    try {const result=await sync(["linked"]);assert.equal(result.metrics.resumed,true);return Response.json(result);}
+    catch(e){assert.equal(e.retryAfter,7);return Response.json({error:e.message},{status:429,headers:{"Retry-After":"7"}});}
+  };
+  const records=await readRosterSync(["linked"],()=>true,seconds=>{
+    assert.equal(seconds,7);assert.deepEqual(campaign,saved);assert.deepEqual(calls,["first","next"]);
+  },request,ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+  campaign=mergeNotionRoster(campaign,records,()=>undefined,()=>null); commits++;
+  assert.equal(commits,1);assert.deepEqual(calls,["first","next","next","bite","flame"]);
+  assert.deepEqual(campaign.noncombatants.map(c=>c.moves),[["Bite"],["Flamethrower"]]);
+  const repeat=await sync(["linked"]);assert.equal(repeat.metrics.requests,2);assert.equal(repeat.metrics.cacheHits,2);
+});
+
+test("shared retry queue honors 529 and Retry-After, excludes blocked requests and bounds retries", async () => {
+  const { createNotionRequester }=require("../packages/notion-sync/src/notion-client.ts");
+  let now=0, tries=0;
+  const calls=[];
+  const config={notionToken:"token",metrics:{requests:0,retries:0,rateLimits:{}}};
+  const request=createNotionRequester(async url=>{
+    calls.push([url.split("/").pop(),now]);
+    if(url.endsWith("one") && tries++===0)return Response.json({code:"service_overload"},{status:529,headers:{"Retry-After":"3"}});
+    if(url.endsWith("blocked"))return Response.json({additional_data:{rate_limit_reason:"public_api_request_blocked"}},{status:429});
+    if(url.endsWith("repeat"))return new Response("",{status:429});
+    return Response.json({});
+  },{now:()=>now,sleep:async ms=>{now+=ms;}});
+  await Promise.all([request("one",config),request("two",config)]);
+  assert.deepEqual(calls,[["one",0],["two",3000],["one",3360]]);
+  assert.equal(config.metrics.rateLimits.service_overload,1);
+  await assert.rejects(request("blocked",config), e=>!e.retryable);
+  await assert.rejects(request("repeat",config), e=>e.retryable);
+  assert.equal(calls.filter(([name])=>name==="repeat").length,3);
+});
+
+test("sync matches a unique existing local participant, updates linked copies, and avoids ambiguous names", () => {
+  const local={uid:"existing",name:".Tuco.",moves:[],trainerId:"trainer",totalStats:{HP:3}};
+  const record={notionId:"row",name:".Tuco.",trainerNotionId:"linked",moves:["Flamethrower"],baseStats:{}};
+  const merge=(combatants,noncombatants=[])=>mergeNotionRoster({combatants,noncombatants,trainers:[{id:"trainer",notionId:"linked"}],round:1},
+    [record],()=>undefined,()=>null);
+  const result=merge([local]);
+  assert.deepEqual(result.combatants[0].moves,["Flamethrower"]);
+  assert.equal(result.combatants[0].uid,"existing");assert.equal(result.combatants[0].totalStats.HP,3);
+  assert.equal(result.noncombatants.length,0);
+  const linked={...local,notionId:"row"};
+  assert.deepEqual(merge([linked],[{...linked,uid:"reserve"}]).noncombatants[0].moves,record.moves);
+  const ambiguous=merge([local,{...local,uid:"second"}]);
+  assert.equal(ambiguous.noncombatants.length,1);
+  assert.deepEqual(ambiguous.combatants[0].moves,[]);
+});
+
+test("retry exhaustion or campaign change yields no partial records to apply", async () => {
+  const { readRosterSync } = require("../lib/readRosterSync.ts");
+  const saved={combatants:[{moves:["Bite"],totalStats:{HP:7}}]};
+  let current=saved, attempts=0;
+  const limited=async()=>{attempts++;return Response.json({pokemon:[{moves:[]}],error:"Retry later"},{status:429,headers:{"Retry-After":"1"}})};
+  const apply=async(isCurrent)=>{
+    const records=await readRosterSync(["trainer"],isCurrent,()=>{},limited,async()=>{});
+    current={combatants:records};
+  };
+  await assert.rejects(apply(()=>true),/Retry later/);
+  assert.equal(attempts,3);assert.equal(current,saved);
+  attempts=0;
+  await assert.rejects(apply(()=>attempts===0),/campaign changed/);
+  assert.equal(attempts,1);assert.equal(current,saved);
 });

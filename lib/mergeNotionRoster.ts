@@ -78,19 +78,33 @@ export function mergeNotionRoster<T extends RosterState>(
   const noncombatants = [...state.noncombatants];
   const trainerIds = new Map(state.trainers.filter((trainer) => trainer.notionId)
     .map((trainer) => [normalizeNotionId(trainer.notionId!), trainer.id]));
-  const slots = new Map<string, { roster: any[]; index: number }>();
+  type Slot = { roster: any[]; index: number };
+  const slots = new Map<string, Slot[]>();
+  const unlinked = new Map<string, Slot[]>();
+  const nameKey = (trainerId: string, name?: string | null) => JSON.stringify([trainerId, name?.trim().toLowerCase()]);
+  const append = (map: Map<string, Slot[]>, key: string, slot: Slot) => {
+    const group = map.get(key);
+    if (group) group.push(slot);
+    else map.set(key, [slot]);
+  };
   for (const roster of [noncombatants, combatants]) {
     roster.forEach((member, index) => {
-      if (member.notionId) slots.set(normalizeNotionId(member.notionId), { roster, index });
+      const id = member.notionId || (member.uid?.startsWith("notion:") && member.uid.slice(7));
+      if (id) append(slots, normalizeNotionId(id), { roster, index });
+      else if (member.name && member.trainerId) append(unlinked, nameKey(member.trainerId, member.name), { roster, index });
     });
   }
 
-  for (const record of records) {
+  const unique = new Map(records.map(record => [normalizeNotionId(record.notionId), record]));
+  const nameCounts = new Map<string, number>();
+  for (const record of unique.values()) {
     const trainerId = trainerIds.get(normalizeNotionId(record.trainerNotionId));
-    const notionId = normalizeNotionId(record.notionId);
-    if (!trainerId || !notionId) continue;
-    const slot = slots.get(notionId);
-    const existing = slot?.roster[slot.index];
+    if (!trainerId || !record.name) continue;
+    const key = nameKey(trainerId, record.name);
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+  }
+
+  function mergedMember(record: RosterRecord, trainerId: string, notionId: string, existing?: any) {
     const speciesName = getNotionTextValue(record.speciesName) ??
       getNotionTextValue(existing?.speciesName) ??
       getSpeciesName(record.name ?? undefined) ??
@@ -119,12 +133,20 @@ export function mergeNotionRoster<T extends RosterState>(
     const totalStats = state.round > 0 && existing?.totalStats
       ? existing.totalStats
       : computeTotalsForSync(merged, natureMap);
-    const member = { ...merged, totalStats };
-    if (slot) {
-      slot.roster[slot.index] = member;
+    return { ...merged, totalStats };
+  }
+
+  for (const [notionId, record] of unique) {
+    const trainerId = trainerIds.get(normalizeNotionId(record.trainerNotionId));
+    if (!trainerId || !notionId) continue;
+    const key = nameKey(trainerId, record.name);
+    const local = unlinked.get(key);
+    const matching = slots.get(notionId) ??
+      (nameCounts.get(key) === 1 && local?.length === 1 ? local : undefined);
+    if (matching) {
+      for (const { roster, index } of matching) roster[index] = mergedMember(record, trainerId, notionId, roster[index]);
     } else {
-      slots.set(notionId, { roster: noncombatants, index: noncombatants.length });
-      noncombatants.push(member);
+      noncombatants.push(mergedMember(record, trainerId, notionId));
     }
   }
   return { ...state, combatants, noncombatants };

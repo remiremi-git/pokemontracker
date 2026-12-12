@@ -37,7 +37,7 @@ import POKEMON_DATA from "@/data/pokemon_stats_genV.json";
 import { buildNatureMap } from "@/lib/natureUtils";
 import { mergeNotionRoster } from "@/lib/mergeNotionRoster";
 import { normalizeNotionId } from "../packages/notion-sync/src/normalize";
-import type { RosterRecord } from "../packages/notion-sync/src/roster";
+import { readRosterSync } from "@/lib/readRosterSync";
 
 type Trainer = {
   id: string;
@@ -862,23 +862,25 @@ export default function InitiativeTracker() {
     });
   }
 
+  const [syncProgress, setSyncProgress] = useState("");
   async function syncFromNotion(): Promise<string> {
+    setSyncProgress("Reading Notion roster…");
+    try {
+      return await syncCurrentRoster();
+    } finally {
+      setSyncProgress("");
+    }
+  }
+
+  async function syncCurrentRoster(): Promise<string> {
     const campaignId = campaign.getActiveCampaignId();
     const trainerNotionIds = trainers.flatMap((trainer) =>
       trainer.notionId?.trim() ? [normalizeNotionId(trainer.notionId)] : [],
     );
     if (!trainerNotionIds.length) throw new Error("Link a trainer to Notion before syncing.");
 
-    const response = await fetch("/api/sync-pokemon", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ trainerNotionIds }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !Array.isArray(data?.pokemon)) {
-      throw new Error(data?.error ?? "The sync failed. Your roster was kept.");
-    }
-    const records: RosterRecord[] = data.pokemon;
+    const records = await readRosterSync(trainerNotionIds, () => campaign.getActiveCampaignId() === campaignId,
+      seconds => setSyncProgress(`Notion paused the sync. Resuming in ${seconds}s…`));
     if (!records.length) return "No Pokémon found for the linked trainers.";
 
     let natureMap: ReturnType<typeof buildNatureMap> | undefined;
@@ -898,7 +900,8 @@ export default function InitiativeTracker() {
       const merged = mergeNotionRoster(previous, records, name => pokemonByName.get(name), getSpeciesName, natureMap);
       return orderEncounter(merged, merged.combatants);
     });
-    return records.length + " Pokémon synced.";
+    const moveCount = records.reduce((count, record) => count + record.moves.length, 0);
+    return `${records.length} Pokémon synced with ${moveCount} move assignments.`;
   }
 
   function handleAddCombatant(newCombatant: any) {
@@ -1069,6 +1072,7 @@ export default function InitiativeTracker() {
     <div className="battle-console dark">
       <header className="console-nav">
         <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker</div>
+        {syncProgress && <span role="status" className="text-sm">{syncProgress}</span>}
         <nav aria-label="Encounter tools" className="utility-nav">
           <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
           <button onClick={() => setShowHistory(true)}>History</button>
