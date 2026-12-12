@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import TurnDialog from "./TurnDialog";
 
 interface NextTurnOverrideModalProps {
   isOpen: boolean;
@@ -27,10 +27,8 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
   turnsTakenThisRound,
   activeIndex,
 }) => {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender || suggested === null || combatants.length === 0) return null;
+  if (!isOpen || suggested === null || combatants.length === 0) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   // 1️⃣ Determine eligible candidates BEFORE rendering dropdown
   const availableIndices: number[] = combatants
@@ -62,10 +60,7 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
   const selectedValue = selectedIndex.toString();
 
   return (
-    <div className={`fixed top-1/2 left-1/2 z-50 w-96 bg-gray-800 text-white border border-gray-600 rounded-lg shadow-lg transform -translate-x-1/2 -translate-y-1/2 p-4 ${modalAnimClass}`}>
-      <h2 className="text-xl font-bold mb-3 text-center">
-        Choose Next Combatant
-      </h2>
+    <TurnDialog title="Choose Next Combatant" onClose={onClose}>
 
       <p className="text-gray-300 mb-2 text-center">
         Suggested:{" "}
@@ -77,6 +72,7 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
       {/* 4️⃣ Dropdown with priority + speed */}
       <select
         className="w-full p-2 mb-4 bg-gray-700 text-white rounded"
+        aria-label="Next combatant"
         value={selectedValue}
         onChange={(e) => {
           const idx = parseInt(e.target.value, 10);
@@ -90,7 +86,7 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
 
           return (
             <option key={i} value={i.toString()}>
-              {`P${prio} — Spd ${effSpeed} — ${c.name}`}
+              {`#${i + 1} · P${prio} — Spd ${effSpeed} — ${c.name}`}
             </option>
           );
         })}
@@ -107,7 +103,7 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
           Confirm
         </Button>
       </div>
-    </div>
+    </TurnDialog>
   );
 };
 

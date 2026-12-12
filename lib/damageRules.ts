@@ -158,7 +158,7 @@ type DamageOptions = {
   effectivityScaling: string;
 };
 
-export function calculateDamage(attacker: any, defender: any, options: DamageOptions) {
+export function explainDamage(attacker: any, defender: any, options: DamageOptions) {
   const {
     attackStat: statKey, defenseStat: defKey, moveType: moveTypeInner, crit,
     ignoreStatus, isPhysical, movePower, weather: activeWeather,
@@ -184,15 +184,14 @@ export function calculateDamage(attacker: any, defender: any, options: DamageOpt
 
   const level = attacker?.level ?? 1;
 
-  let dmg = (((2 * (level / 5) + 2) * movePower * A) / (50 * D)) + 2;
+  const base = (((2 * (level / 5) + 2) * movePower * A) / (50 * D)) + 2;
 
   // STAB
   const stabApplied = Array.isArray(attacker?.types) && attacker.types.includes(moveTypeInner);
-  if (stabApplied) dmg *= stabMultiplier;
+  const stab = stabApplied ? stabMultiplier : 1;
 
   // ✅ Weather offensive boost/nerf (Rain/Sun)
   const weatherOff = getWeatherDamageMultiplier(activeWeather, moveTypeInner);
-  dmg *= weatherOff.mult;
 
   // Effectiveness + scaling
   let eff: number;
@@ -214,14 +213,15 @@ export function calculateDamage(attacker: any, defender: any, options: DamageOpt
     if (eff === 2) eff = 1.5;
     else if (eff === 0.5) eff = 0.75;
   }
-  if (eff === 0) return 0;
-  dmg *= eff;
+  const critical = crit ? 2 : 1;
+  const drowsy = isDrowsy(defender) ? 1.5 : 1;
+  const raw = base * stab * weatherOff.mult * eff * critical * drowsy;
+  return {
+    damage: eff === 0 ? 0 : Math.max(1, Math.round(raw)),
+    base, attack: A, defense: D, stab, weather: weatherOff.mult, effectiveness: eff, critical, drowsy,
+  };
+}
 
-  // Crit
-  if (crit) dmg *= 2;
-
-  // Defender status modifiers
-  if (isDrowsy(defender)) dmg *= 1.5;
-
-  return Math.max(1, Math.round(dmg));
+export function calculateDamage(attacker: any, defender: any, options: DamageOptions) {
+  return explainDamage(attacker, defender, options).damage;
 }

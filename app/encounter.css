@@ -87,3 +87,16 @@
 .empty-roster {padding:24px;color:var(--muted-text)}
 @media(max-width:780px){.encounter-grid{grid-template-columns:1fr}.console-nav,.encounter-banner{align-items:flex-start;flex-wrap:wrap;padding-block:14px}.inspection-body{max-height:none}.utility-nav{gap:10px}.order-row{padding-inline:12px}}
 
+
+.readouts > div > small, .readouts strong {display:block}
+.inspection-body {position:relative}
+.member-kicker::before {content:"";width:7px;height:7px;border-radius:50%;background:var(--signal);display:inline-block;margin-right:7px}
+.calc-explanation {color:#bdcbd2;font-size:12px}
+.damage-actions [data-slot=button], .turn-dialog [data-slot=button], .campaign-actions [data-slot=button] {
+  font:600 13px var(--font-geist-sans),sans-serif;padding:7px 12px;border:1px solid #536570;
+  background:#223039;color:#e5ecef;border-radius:6px;box-shadow:none;
+}
+.damage-actions [data-slot=button]:first-child,.turn-dialog [data-slot=button]:last-child {background:var(--signal);color:#10251f;border-color:transparent}
+.turn-dialog {margin:auto;width:min(390px,94vw);background:var(--panel);color:#eff4f4;border:1px solid #52646e;border-radius:12px;padding:20px}
+.turn-dialog h2 {font-size:20px;font-weight:650;letter-spacing:-.035em;margin-bottom:15px}
+.turn-dialog::backdrop {background:rgb(6 13 18 / .63)}

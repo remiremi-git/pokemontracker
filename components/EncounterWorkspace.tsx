@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, Check, ChevronRight, Crosshair, Layers3, Plus, Zap } from "lucide-react";
 import { effectiveSpeed } from "@/lib/encounterOrder";
 import { useAllMoves } from "@/lib/useAllMoves";
@@ -32,6 +32,12 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
   const { moves, loading, error, refreshMoves } = useAllMoves();
   const [moveName, selectMove] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const moveHeading = useRef<HTMLHeadingElement>(null);
+  const lastMoveButton = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (moveName) moveHeading.current?.focus({preventScroll:true});
+    else lastMoveButton.current?.focus({preventScroll:true});
+  }, [moveName]);
   const move = moves.find(entry => entry.name.toLowerCase() === moveName?.toLowerCase());
   const statuses = [member.status?.name, ...(member.secondaryStatuses ?? []).map(s => s.name)].filter(Boolean);
   return <section className="deck inspection" aria-label="Participant details">
@@ -50,14 +56,15 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         </div>
         <div className="section-label">Moves <span>{member.moves?.length ?? 0}</span></div>
         <div className="move-list">{member.moves?.length ? member.moves.map(name =>
-          <button key={name} onClick={() => { setNotice(""); selectMove(name); }}><Zap size={16}/><b>{name}</b>
+          <button key={name} ref={node => { if (node && node.dataset.move === lastMoveButton.current?.dataset.move) lastMoveButton.current = node; }} data-move={name}
+            onClick={event => { lastMoveButton.current = event.currentTarget; setNotice(""); selectMove(name); }}><Zap size={16}/><b>{name}</b>
             <small>{moves.find(m => m.name.toLowerCase() === name.toLowerCase())?.type}</small><ChevronRight size={15}/></button>
         ) : <p>No moves assigned.</p>}</div>
         {member.ability && <button className="ability-link" onClick={() => props.ability(member.ability!)}>Ability · {member.ability}</button>}
         <div className="panel-actions"><button onClick={() => props.edit(index)}>Edit combatant</button>
           <button onClick={() => props.directDamage(index)}>Direct damage</button></div>
       </> : <>
-        <div className="move-heading"><h3>{moveName}</h3><button onClick={() => selectMove(null)}>Back to moves</button></div>
+        <div className="move-heading"><h3 tabIndex={-1} ref={moveHeading}>{moveName}</h3><button onClick={() => selectMove(null)}>Back to moves</button></div>
         {move ? <>
           <details className="reference"><summary>Move reference · {move.type} / {move.category}</summary>
             <p>PP {move.ppCost ?? "—"} · {move.range}</p>

@@ -407,7 +407,8 @@ const CombatantsTable: React.FC<CombatantsTableProps> = ({
       ? "ring-1 ring-yellow-400/40"
       : ""
   }`}
-                    onClick={() => {
+                  >
+                    <button aria-label={`Adjust ${stat} for ${combatant.name}, slot ${idx + 1}`} onClick={() => {
                       setSelectedStat(stat);
                       setSelectedCombatantId(combatant?.uid ?? null);
                     }}
@@ -439,7 +440,7 @@ const CombatantsTable: React.FC<CombatantsTableProps> = ({
 })() : (
   displayValue
 )}
-
+                    </button>
                   </td>
                 );
               })}

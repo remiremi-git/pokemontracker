@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useModalAnimation } from "./useModalAnimation";
+import TurnDialog from "./TurnDialog";
 
 interface PriorityModalProps {
   isOpen: boolean;
@@ -19,10 +19,8 @@ export default function PriorityModal({
   setSelections,
   onConfirm,
 }: PriorityModalProps) {
-  const { shouldRender, state } = useModalAnimation(isOpen);
-  if (!shouldRender) return null;
+  if (!isOpen) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
 
   const toggle = (name: string) => {
     setSelections((prev) => ({
@@ -32,20 +30,17 @@ export default function PriorityModal({
   };
 
   return (
-    <div className={`fixed top-1/2 left-1/2 z-50 w-96 bg-gray-800 text-white border border-gray-600 rounded-lg shadow-lg transform -translate-x-1/2 -translate-y-1/2 p-4 ${modalAnimClass}`}>
-      <h2 className="text-xl font-bold mb-3 text-center">
-        Priority Moves This Round
-      </h2>
+    <TurnDialog title="Priority Moves This Round" onClose={onClose}>
 
       <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-        {combatants.map((c) => (
+        {combatants.map((c, index) => (
           <label key={c.uid} className="flex items-center space-x-2">
             <input
               type="checkbox"
               checked={!!selections[c.uid]}
               onChange={() => toggle(c.uid)}
             />
-            <span>{c.name}</span>
+            <span>{c.name}{combatants.some(other => other.uid !== c.uid && other.name === c.name) && " · Slot " + (index + 1)}</span>
           </label>
         ))}
       </div>
@@ -58,6 +53,6 @@ export default function PriorityModal({
           Confirm
         </Button>
       </div>
-    </div>
+    </TurnDialog>
   );
 }

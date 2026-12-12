@@ -994,15 +994,16 @@ export default function InitiativeTracker() {
   }
 
   function applyDamage(damageResults: { index: number; damage: number }[]) {
+    const damageById = new Map(damageResults.map(hit => [combatants[hit.index]?.uid, hit.damage]));
     setCombatants((prev) =>
-      prev.map((c, i) => {
-        const dmgEntry = damageResults.find((d) => d.index === i);
-        if (!dmgEntry) return c;
+      prev.map(c => {
+        const damage = damageById.get(c.uid);
+        if (damage === undefined) return c;
         return {
           ...c,
           totalStats: {
             ...c.totalStats,
-            HP: Math.max(0, c.totalStats.HP - dmgEntry.damage),
+            HP: Math.max(0, c.totalStats.HP - damage),
           },
         };
       })

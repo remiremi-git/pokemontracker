@@ -72,7 +72,7 @@ export default function CampaignPickerModal({
           className={`absolute inset-0 bg-black/60 ${backdropAnimClass}`}
           onClick={onClose}
         />
-        <div className={`relative z-10 rounded-2xl bg-white p-4 shadow-xl ${modalAnimClass}`}>
+        <div className={`relative z-10 rounded-2xl border border-slate-600 bg-slate-900 text-slate-100 p-4 shadow-xl ${modalAnimClass}`}>
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">Campaigns</h2>
           <Button variant="ghost" onClick={onClose}>
@@ -135,7 +135,7 @@ export default function CampaignPickerModal({
 
         <div className="mt-4 max-h-[55vh] overflow-auto rounded-xl border">
           {sorted.length === 0 ? (
-            <div className="p-4 text-sm text-slate-600">
+            <div className="p-4 text-sm text-slate-300">
               No campaigns yet. Create one to begin.
             </div>
           ) : (
@@ -146,8 +146,8 @@ export default function CampaignPickerModal({
 
                 return (
                   <li key={c.id} className="p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-36 flex-1">
                         {isRenaming ? (
                           <div className="flex gap-2">
                             <input
@@ -189,7 +189,7 @@ export default function CampaignPickerModal({
                                 </span>
                               ) : null}
                             </div>
-                            <div className="mt-1 text-xs text-slate-600">
+                            <div className="mt-1 text-xs text-slate-300">
                               Updated: {formatDate(c.updatedAt)}
                             </div>
                           </>
@@ -197,7 +197,7 @@ export default function CampaignPickerModal({
                       </div>
 
                       {!isRenaming ? (
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="campaign-actions flex flex-wrap justify-end gap-2">
                           <Button
                             onClick={async () => {
                               setBusyId(c.id);
@@ -284,7 +284,7 @@ export default function CampaignPickerModal({
           )}
         </div>
 
-        <div className="mt-3 text-xs text-slate-600">
+        <div className="mt-3 text-xs text-slate-300">
           Tip: Autosave happens automatically for the active campaign.
         </div>
         </div>

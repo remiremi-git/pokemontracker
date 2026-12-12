@@ -10,7 +10,7 @@ import {
 import { useModalAnimation } from "./useModalAnimation";
 
 import {
-  calculateDamage, getTypeEffectiveness, getWeatherDamageMultiplier, getWeatherSpDefMultiplier,
+  explainDamage, getWeatherDamageMultiplier, getWeatherSpDefMultiplier,
   hasStatus, isDrowsy, normalizeWeather, POKEMON_TYPES, type WeatherState,
 } from "@/lib/damageRules";
 export type { WeatherState, WeatherType } from "@/lib/damageRules";
@@ -232,7 +232,7 @@ export default function DamageCalculatorModal({
   const damageResults = defenderIndices.map((index) => {
     const defender = safeCombatants[index];
     if (!attacker || !defender) return { index, damage: 0 };
-    const baseDamage = calculateDamage(attacker, defender, {
+    const calculation = explainDamage(attacker, defender, {
       ...getDamageStatKeys(),
       moveType, crit: isCritical, ignoreStatus, isPhysical, movePower,
       weather: activeWeather, stabMultiplier, overrideEffectivity, effectivityScaling,
@@ -243,7 +243,8 @@ export default function DamageCalculatorModal({
         : 1;
     return {
       index,
-      damage: baseDamage === 0 ? 0 : Math.max(1, Math.round(baseDamage * multiplier)),
+      damage: calculation.damage * multiplier,
+      calculation,
       multiplier,
     };
   });
@@ -282,10 +283,10 @@ export default function DamageCalculatorModal({
       lines.push(weatherReminder);
     }
 
-    for (const { index, damage, multiplier } of damageResults) {
+    for (const { index, damage, multiplier, calculation } of damageResults) {
       const defender = safeCombatants[index];
       const defenderName = defender?.name ?? `#${index + 1}`;
-      const eff = getTypeEffectiveness(moveType, defender?.types ?? [], activeWeather);
+      const eff = calculation?.effectiveness ?? 1;
 
       const effMsg = getEffectivenessLabel(eff);
 
@@ -368,6 +369,7 @@ export default function DamageCalculatorModal({
                   />
                   <span>
                     {mon?.name ?? `#${idx + 1}`}
+                    {safeCombatants.some(other => other.uid !== mon.uid && other.name === mon.name) && " · Slot " + (idx + 1)}
                     {mon?.ability ? ` (${mon.ability})` : ""}
                     {mon?.item ? ` [${mon.item}]` : ""}
                   </span>
@@ -555,10 +557,10 @@ export default function DamageCalculatorModal({
               </div>
             )}
 
-            {damageResults.map(({ index, damage, multiplier }) => {
+            {damageResults.map(({ index, damage, multiplier, calculation }) => {
               const defender = safeCombatants[index];
 
-              const eff = getTypeEffectiveness(moveType, defender?.types ?? [], activeWeather);
+              const eff = calculation?.effectiveness ?? 1;
 
               const stabApplied =
                 attacker && Array.isArray(attacker.types) && attacker.types.includes(moveType);
@@ -592,10 +594,10 @@ export default function DamageCalculatorModal({
                   <span className="text-gray-300">({formatHpChange(defender, damage)})</span>.{" "}
                   {effMsg && <span className="text-yellow-400 ml-1">{effMsg}</span>}
                   {stabApplied && <span className="text-blue-400 ml-1">(STAB)</span>}
-                  {attackerStatus === "Burn" && isPhysical && (
+                  {!ignoreStatus && attackerStatus === "Burn" && getDamageStatKeys().attackStat === "Attack" && (
                     <span className="text-orange-400 ml-1">(Burned – Attack halved)</span>
                   )}
-                  {attackerStatus === "Frostbite" && !isPhysical && (
+                  {!ignoreStatus && attackerStatus === "Frostbite" && getDamageStatKeys().attackStat === "SpecialAttack" && (
                     <span className="text-cyan-300 ml-1">(Frostbitten – Sp. Atk halved)</span>
                   )}
                   {isDrowsy(defender) && (
@@ -610,6 +612,13 @@ export default function DamageCalculatorModal({
                     </span>
                   )}
                   </p>
+                  {calculation && <details className="calc-explanation">
+                    <summary>Calculation for {defender.name}</summary>
+                    <p>Power {movePower} · Attack {calculation.attack} · Defense {calculation.defense}</p>
+                    <p>Base {Number(calculation.base.toFixed(2))} × STAB {calculation.stab} × Weather {calculation.weather}
+                      {" × Type "}{calculation.effectiveness} × Critical {calculation.critical} × Drowsy {calculation.drowsy}</p>
+                    <p>Rounded damage {calculation.damage}{(multiplier ?? 1) > 1 && " × Minion " + multiplier} = {damage} HP</p>
+                  </details>}
                   {stageEntries.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 text-xs">
                       {stageEntries.map((entry) => (
@@ -639,7 +648,7 @@ export default function DamageCalculatorModal({
         )}
 
         {/* Buttons */}
-        <div className="mt-4 flex justify-between">
+        <div className="damage-actions mt-4 flex justify-between">
           <Button
             onClick={() => {
               const resultsToApply = [...damageResults];
