@@ -90,7 +90,7 @@ interface CombatantsTableProps {
   onOpenAbilityDetails?: (abilityName: string) => void;
   setRemoveIndex: (index: number | null) => void;
   setSelectedStat: (stat: string | null) => void;
-  setSelectedCombatantName: (name: string | null) => void;
+  setSelectedCombatantId: (name: string | null) => void;
   updateHP: (index: number, newHP: number) => void;
   updatePP: (index: number, newPP: number) => void;
   handleStatusChange: (index: number, status: string, turns: number) => void;
@@ -154,7 +154,7 @@ const CombatantsTable: React.FC<CombatantsTableProps> = ({
   onOpenAbilityDetails,
   setRemoveIndex,
   setSelectedStat,
-  setSelectedCombatantName,
+  setSelectedCombatantId,
   updateHP,
   updatePP,
   handleStatusChange,
@@ -409,7 +409,7 @@ const CombatantsTable: React.FC<CombatantsTableProps> = ({
   }`}
                     onClick={() => {
                       setSelectedStat(stat);
-                      setSelectedCombatantName(combatant?.name ?? null);
+                      setSelectedCombatantId(combatant?.uid ?? null);
                     }}
                   >
                     {stat === "Speed" ? (() => {

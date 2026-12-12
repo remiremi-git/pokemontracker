@@ -27,6 +27,8 @@ interface DamageCalculatorModalProps {
   defaultMoveType?: string | null;
   defaultMoveCategory?: string | null;
   embedded?: boolean;
+  compact?: boolean;
+  defaultAttackerId?: string | null;
 
   // ✅ NEW (optional so other callers don’t break)
   weather?: WeatherState;
@@ -98,14 +100,20 @@ export default function DamageCalculatorModal({
   defaultMoveType,
   defaultMoveCategory = null,
   embedded = false,
+  compact = false,
+  defaultAttackerId,
   weather,
   onLogHistory,
 }: DamageCalculatorModalProps) {
   const safeCombatants = Array.isArray(combatants) ? combatants : [];
   const activeWeather = useMemo(() => normalizeWeather(weather), [weather]);
 
-  const [attackerIndex, setAttackerIndex] = useState<number | null>(null);
-  const [defenderIndices, setDefenderIndices] = useState<number[]>([]);
+  const initialAttacker = defaultAttackerId ?? safeCombatants.find(c => c.name === defaultAttackerName)?.uid ?? null;
+  const [attackerId, setAttackerId] = useState<string | null>(initialAttacker);
+  const [defenders, setDefenders] = useState<string[]>([]);
+  const attackerPosition = safeCombatants.findIndex(c => c.uid === attackerId);
+  const attackerIndex = attackerPosition >= 0 ? attackerPosition : null;
+  const defenderIndices = safeCombatants.flatMap((c, i) => c.uid !== attackerId && defenders.includes(c.uid) ? [i] : []);
   const [movePower, setMovePower] = useState(50);
   const [isPhysical, setIsPhysical] = useState(true);
   const [moveType, setMoveType] = useState<string>("Normal");
@@ -118,12 +126,12 @@ export default function DamageCalculatorModal({
   >("Auto");
 
   const [isRecoil, setIsRecoil] = useState(false);
-  const [minionMultipliers, setMinionMultipliers] = useState<Record<number, number>>({});
+  const [minionMultipliers, setMinionMultipliers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!isOpen) return;
 
-    setDefenderIndices([]);
+    setDefenders([]);
     setMovePower(50);
     setIsPhysical(
       typeof defaultMoveCategory === "string" &&
@@ -144,38 +152,8 @@ export default function DamageCalculatorModal({
     setIgnoreStatus(false);
     setOverrideEffectivity("Auto");
 
-    if (defaultAttackerName) {
-      const idx = safeCombatants.findIndex(
-        (c) => c?.name?.trim() === defaultAttackerName.trim()
-      );
-      setAttackerIndex(idx >= 0 ? idx : null);
-    } else {
-      setAttackerIndex(null);
-    }
-  }, [isOpen, defaultAttackerName, defaultMoveCategory, defaultMoveType, safeCombatants]);
-
-  // ✅ If attacker changes, ensure it cannot remain selected as a defender
-  useEffect(() => {
-    if (attackerIndex === null) return;
-    setDefenderIndices((prev) => prev.filter((i) => i !== attackerIndex));
-  }, [attackerIndex]);
-
-  useEffect(() => {
-    setMinionMultipliers((prev) => {
-      let changed = false;
-      const next: Record<number, number> = { ...prev };
-
-      for (const key of Object.keys(next)) {
-        const idx = Number(key);
-        if (!defenderIndices.includes(idx)) {
-          delete next[idx];
-          changed = true;
-        }
-      }
-
-      return changed ? next : prev;
-    });
-  }, [defenderIndices]);
+    setAttackerId(initialAttacker);
+  }, [isOpen, initialAttacker, defaultMoveCategory, defaultMoveType]);
 
   const { shouldRender, state } = useModalAnimation(isOpen);
   if (!shouldRender) return null;
@@ -260,8 +238,8 @@ export default function DamageCalculatorModal({
       weather: activeWeather, stabMultiplier, overrideEffectivity, effectivityScaling,
     });
     const multiplier =
-      defender?.isMinion && Number.isFinite(minionMultipliers[index])
-        ? Math.max(1, Math.round(minionMultipliers[index]))
+      defender?.isMinion && Number.isFinite(minionMultipliers[defender.uid])
+        ? Math.max(1, Math.round(minionMultipliers[defender.uid]))
         : 1;
     return {
       index,
@@ -343,15 +321,15 @@ export default function DamageCalculatorModal({
 
   return (
     <div
-      className={`${wrapperClass} bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden ${modalAnimClass}`}
+      className={`${wrapperClass} ${compact ? "compact-calc" : ""} bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden ${modalAnimClass}`}
     >
       <div className="overflow-y-auto pr-2 max-h-[calc(85vh-2rem)]">
         {/* Attacker */}
-        <div className="mb-2">
+        {!compact && <div className="mb-2">
           <label className="block mb-1">Attacker:</label>
           <Select
-            value={attackerIndex !== null ? String(attackerIndex) : ""}
-            onValueChange={(val) => setAttackerIndex(parseInt(val, 10))}
+            value={attackerId ?? ""}
+            onValueChange={id => { setAttackerId(id); setDefenders(prev => prev.filter(target => target !== id)); }}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select Attacker" />
@@ -362,46 +340,30 @@ export default function DamageCalculatorModal({
                 const ability = mon?.ability ? ` (${mon.ability})` : "";
                 const item = mon?.item ? ` [${mon.item}]` : "";
                 return (
-                  <SelectItem key={idx} value={String(idx)}>
+                  <SelectItem key={mon.uid} value={mon.uid}>
                     {`${name}${ability}${item}`}
                   </SelectItem>
                 );
               })}
             </SelectContent>
           </Select>
-        </div>
+        </div>}
 
         {/* Defenders */}
         <div className="mb-2">
           <label className="block mb-1">Defenders:</label>
-          <div className="bg-gray-800 p-2 rounded-md max-h-40 overflow-y-auto">
+          <div className="targets bg-gray-800 p-2 rounded-md max-h-40 overflow-y-auto">
             {safeCombatants.map((mon, idx) => {
               if (attackerIndex !== null && idx === attackerIndex) return null;
 
               return (
-                <label key={idx} className="flex items-center space-x-2">
+                <label key={mon.uid} className="flex items-center space-x-2">
                   <input
                     type="checkbox"
                     className="form-checkbox h-4 w-4"
                     checked={defenderIndices.includes(idx)}
                     onChange={() => {
-                      const willSelect = !defenderIndices.includes(idx);
-                      setDefenderIndices((prev) =>
-                        prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-                      );
-                      if (mon?.isMinion) {
-                        setMinionMultipliers((prev) => {
-                          if (willSelect) {
-                            return {
-                              ...prev,
-                              [idx]: Number.isFinite(prev[idx]) ? prev[idx] : 1,
-                            };
-                          }
-                          const next = { ...prev };
-                          delete next[idx];
-                          return next;
-                        });
-                      }
+                      setDefenders(prev => prev.includes(mon.uid) ? prev.filter(id => id !== mon.uid) : [...prev, mon.uid]);
                     }}
                   />
                   <span>
@@ -417,11 +379,11 @@ export default function DamageCalculatorModal({
                         min={1}
                         step={1}
                         className="w-16 text-center border rounded bg-gray-700 text-white"
-                        value={minionMultipliers[idx] ?? 1}
+                        value={minionMultipliers[mon.uid] ?? 1}
                         onChange={(e) => {
                           const parsed = parseInt(e.target.value, 10);
                           const safeValue = Number.isFinite(parsed) ? Math.max(1, parsed) : 1;
-                          setMinionMultipliers((prev) => ({ ...prev, [idx]: safeValue }));
+                          setMinionMultipliers((prev) => ({ ...prev, [mon.uid]: safeValue }));
                         }}
                       />
                     </span>
@@ -432,6 +394,8 @@ export default function DamageCalculatorModal({
           </div>
         </div>
 
+        <details open={compact ? undefined : true} className="mb-2">
+          <summary className={compact ? "cursor-pointer py-1" : "hidden"}>Damage options · Power {movePower} · {isPhysical ? "Physical" : "Special"}</summary>
         {/* Move Power */}
         <div className="mb-2">
           <label className="block mb-1">Move Power:</label>
@@ -559,6 +523,7 @@ export default function DamageCalculatorModal({
           </div>
         </details>
 
+        </details>
         {/* Preview */}
         {damageResults.length > 0 && (
           <div className="mt-4 bg-gray-800 p-2 rounded">
@@ -684,7 +649,9 @@ export default function DamageCalculatorModal({
                 resultsToApply.push({ index: attackerIndex, damage: recoilDamage });
               }
 
+              if (attackerIndex === null || !damageResults.length) return;
               applyDamage(resultsToApply);
+              setDefenders([]);
               onFlashDamage(resultsToApply.map((r) => r.index));
               if (onLogHistory && damageResults.length > 0) {
                 onLogHistory({
@@ -693,6 +660,7 @@ export default function DamageCalculatorModal({
                 });
               }
             }}
+            disabled={attackerIndex === null || !damageResults.length}
             className="bg-red-500 hover:bg-red-600"
           >
             Apply Damage

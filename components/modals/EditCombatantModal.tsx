@@ -801,6 +801,7 @@ const newHP = Math.min(priorHP, maxHP);
           stabMultiplier={stabMultiplier}
           effectivityScaling={effectivityScaling}
           onFlashDamage={onFlashDamage}
+          defaultAttackerId={combatant?.uid}
           defaultAttackerName={combatant?.name ?? null}
           defaultMoveType={selectedMoveDetails?.type ?? null}
           defaultMoveCategory={selectedMoveDetails?.category ?? null}

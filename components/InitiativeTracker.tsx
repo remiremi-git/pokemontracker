@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { orderEncounter } from "@/lib/encounterOrder";
+import EncounterWorkspace from "./EncounterWorkspace";
 import CombatantsTable from "@/components/tables/combatantstable";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
@@ -161,7 +163,15 @@ export default function InitiativeTracker() {
     return { ...mon, uid };
   };
 
-  const ensureUidList = (list: any[]) => list.map((mon) => ensureUid(mon));
+  const ensureUidList = (list: any[]) => {
+    const seen = new Set<string>();
+    return list.map(member => {
+      const mon = ensureUid(member);
+      if (seen.has(mon.uid)) mon.uid = "local:" + createLocalUid();
+      seen.add(mon.uid);
+      return mon;
+    });
+  };
 
   const isSameMon = (a: any, b: any) => {
     if (a?.uid && b?.uid) return a.uid === b.uid;
@@ -216,7 +226,8 @@ export default function InitiativeTracker() {
     });
 
   const restoreCampaignState = (next: AppState): AppState => {
-    return {
+    const restored = {
+      ...initialState,
       ...next,
       combatants: ensureUidList(
         normalizeAbilities(backfillHeightWeight(next.combatants ?? []))
@@ -227,6 +238,7 @@ export default function InitiativeTracker() {
       historyEntries: next.historyEntries ?? [],
       weather: next.weather ?? DEFAULT_WEATHER,
     };
+    return orderEncounter(restored, restored.combatants);
   };
 
   // ===== Convenience “setters” to minimize refactor pain =====
@@ -247,10 +259,7 @@ export default function InitiativeTracker() {
 
 
   const setCombatants = (updater: any[] | ((prev: any[]) => any[])) => {
-    setAppState((prev) => ({
-      ...prev,
-      combatants: typeof updater === "function" ? (updater as any)(prev.combatants) : updater,
-    }));
+    setAppState(prev => orderEncounter(prev, typeof updater === "function" ? updater(prev.combatants) : updater));
   };
 
   const setNoncombatants = (updater: any[] | ((prev: any[]) => any[])) => {
@@ -369,11 +378,19 @@ export default function InitiativeTracker() {
 
   // nextturnmodal states (UI-only)
   const [nextTurnModalOpen, setNextTurnModalOpen] = useState(false);
-  const [suggestedNextIndex, setSuggestedNextIndex] = useState<number | null>(null);
-  const [chosenNextIndex, setChosenNextIndex] = useState<number | null>(null);
+  const [suggestedNextId, setSuggestedNextId] = useState<string | null>(null);
+  const [chosenNextId, setChosenNextId] = useState<string | null>(null);
+  const indexOfId = (id: string | null) => {
+    if (id == null) return null;
+    const index = combatants.findIndex(c => c.uid === id);
+    return index < 0 ? null : index;
+  };
+  const suggestedNextIndex = indexOfId(suggestedNextId);
+  const chosenNextIndex = indexOfId(chosenNextId);
 
-  // ========== Edit / Settings State (UI-only for modal open) ==========
-  const [editingCombatantIndex, setEditingCombatantIndex] = useState<number | null>(null);
+  const [editingCombatantId, setEditingCombatantId] = useState<string | null>(null);
+  const editingCombatantIndex = indexOfId(editingCombatantId);
+  const setEditingCombatantIndex = (idx: number | null) => setEditingCombatantId(idx === null ? null : combatants[idx]?.uid ?? null);
   const [showSettings, setShowSettings] = useState(false);
   const [showAbilityDetails, setShowAbilityDetails] = useState(false);
   const [selectedAbilityName, setSelectedAbilityName] = useState<string | null>(null);
@@ -385,15 +402,21 @@ export default function InitiativeTracker() {
   // ========== Modal Controls ==========
   const [showAddModal, setShowAddModal] = useState(false);
   const [showDamageModal, setShowDamageModal] = useState(false);
-  const [removeIndex, setRemoveIndex] = useState<number | null>(null);
-  const [damageTargetIndex, setDamageTargetIndex] = useState<number | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const removeIndex = indexOfId(removeId);
+  const setRemoveIndex = (idx: number | null) => setRemoveId(idx === null ? null : combatants[idx]?.uid ?? null);
+  const [damageTargetId, setDamageTargetId] = useState<string | null>(null);
+  const damageTargetIndex = indexOfId(damageTargetId);
+  const setDamageTargetIndex = (idx: number | null) => setDamageTargetId(idx === null ? null : combatants[idx]?.uid ?? null);
 
   // ========== Stat Modifier State ==========
   const [selectedStat, setSelectedStat] = useState<string | null>(null);
-  const [selectedCombatantName, setSelectedCombatantName] = useState<string | null>(null);
+  const [selectedCombatantId, setSelectedCombatantId] = useState<string | null>(null);
 
   // secondary status modal
-  const [secondaryStatusModalIndex, setSecondaryStatusModalIndex] = useState<number | null>(null);
+  const [secondaryStatusModalId, setSecondaryStatusModalId] = useState<string | null>(null);
+  const secondaryStatusModalIndex = indexOfId(secondaryStatusModalId);
+  const setSecondaryStatusModalIndex = (idx: number | null) => setSecondaryStatusModalId(idx === null ? null : combatants[idx]?.uid ?? null);
   const openStatusModal = (index: number) => setSecondaryStatusModalIndex(index);
   const closeStatusModal = () => setSecondaryStatusModalIndex(null);
 
@@ -471,34 +494,14 @@ export default function InitiativeTracker() {
   
 
   function applyPrioritySelections() {
-    setCombatants((prev) =>
-      prev.map((c) => ({
-        ...c,
-        priority: prioritySelections[c.name] ? 1 : 0,
-      }))
-    );
-
+    const next = orderEncounter(appState, combatants.map(c => ({
+      ...c, priority: prioritySelections[c.uid] ? 1 : 0,
+    })));
+    setAppState({ ...next, turnsTakenThisRound: [] });
     setPrioritySelections({});
     setPriorityModalOpen(false);
-
-    // Re-sort combatants
-    setCombatants((prev) =>
-      [...prev].sort((a, b) => {
-        if (b.priority !== a.priority) return b.priority - a.priority;
-
-        const aSpeed = getModifiedSpeed(a);
-        const bSpeed = getModifiedSpeed(b);
-
-        return bSpeed - aSpeed;
-      })
-    );
-
-    setTurnsTakenThisRound([]);
-
-    const firstMover = 0;
-    setSuggestedNextIndex(firstMover);
-    setChosenNextIndex(firstMover);
-
+    setSuggestedNextId(next.combatants[0]?.uid ?? null);
+    setChosenNextId(next.combatants[0]?.uid ?? null);
     setNextTurnModalOpen(true);
   }
 
@@ -520,8 +523,8 @@ export default function InitiativeTracker() {
       return;
     }
 
-    setSuggestedNextIndex(nextIndex);
-    setChosenNextIndex(nextIndex);
+    setSuggestedNextId(combatants[nextIndex].uid);
+    setChosenNextId(combatants[nextIndex].uid);
     setNextTurnModalOpen(true);
   }
 
@@ -536,8 +539,13 @@ export default function InitiativeTracker() {
 
     setNextTurnModalOpen(false);
     if (activeIndex >= 0) processEndOfTurnEffects();
-    setTurnsTakenThisRound(completedAfterConfirm);
-    advanceToCombatant(nextIndex);
+    const nextId = combatants[nextIndex].uid;
+    const completedIds = new Set(completedAfterConfirm.map(index => combatants[index].uid));
+    setAppState(prev => ({
+      ...prev,
+      activeIndex: prev.combatants.findIndex(c => c.uid === nextId),
+      turnsTakenThisRound: prev.combatants.flatMap((c, index) => completedIds.has(c.uid) ? [index] : []),
+    }));
   }
 
   function processEndOfTurnEffects() {
@@ -646,14 +654,6 @@ export default function InitiativeTracker() {
     setCombatants(updatedCombatants);
   }
 
-
-  function advanceToCombatant(index: number) {
-    let newActive = index;
-
-    if (newActive >= combatants.length) newActive = 0;
-
-    setActiveIndex(newActive);
-  }
 
   // ✅ NEW: decrement weather at end-of-round
   function tickWeatherAtEndOfRound() {
@@ -814,96 +814,6 @@ export default function InitiativeTracker() {
     setNoncombatants((prev) => prev.filter((c) => !!c.trainerId));
   }
 
-  function getModifiedSpeed(combatant: any): number {
-    const stage = combatant.stageModifiers?.Speed ?? 0;
-    const baseVal = combatant.totalStats?.Speed ?? 0;
-    let modified = Math.floor(baseVal * (stage > 0 ? (2 + stage) / 2 : 2 / (2 - stage)));
-    if (combatant.status?.name === "Paralysis") {
-      modified = Math.floor(modified / 2);
-    }
-    return modified;
-  }
-
-  function sortCombatantsBySpeed(list: any[]): any[] {
-    return list
-      .map((c, i) => ({ c, i }))
-      .sort((a, b) => {
-        const aSpeed = getModifiedSpeed(a.c);
-        const bSpeed = getModifiedSpeed(b.c);
-        if (bSpeed !== aSpeed) return bSpeed - aSpeed;
-        return a.i - b.i;
-      })
-      .map(({ c }) => c);
-  }
-
-  function sortCombatantsByPriorityAndSpeed(list: any[]): any[] {
-    return list
-      .map((c, i) => ({ c, i }))
-      .sort((a, b) => {
-        if (b.c.priority !== a.c.priority) return b.c.priority - a.c.priority;
-        const aSpeed = getModifiedSpeed(a.c);
-        const bSpeed = getModifiedSpeed(b.c);
-        if (bSpeed !== aSpeed) return bSpeed - aSpeed;
-        return a.i - b.i;
-      })
-      .map(({ c }) => c);
-  }
-
-  function sortCombatantsAndFixActive(combatants: any[], activeIdx: number) {
-    const activeCombatant = combatants[activeIdx];
-    const sorted = sortCombatantsByPriorityAndSpeed(combatants);
-    const foundIndex = activeCombatant ? sorted.findIndex((c) => c === activeCombatant) : -1;
-    const fallbackIndex = sorted.length === 0 ? 0 : Math.max(0, Math.min(activeIdx, sorted.length - 1));
-    return {
-      sorted,
-      newActiveIndex: foundIndex >= 0 ? foundIndex : fallbackIndex,
-    };
-  }
-
-  useEffect(() => {
-    setAppState((prev) => {
-      if (prev.combatants.length <= 1) return prev;
-
-      const sorted = sortCombatantsBySpeed(prev.combatants);
-      let isSameOrder = true;
-
-      for (let i = 0; i < sorted.length; i += 1) {
-        if (sorted[i] !== prev.combatants[i]) {
-          isSameOrder = false;
-          break;
-        }
-      }
-
-      if (isSameOrder) return prev;
-
-      if (prev.round === 0 || prev.activeIndex < 0) {
-        return {
-          ...prev,
-          combatants: sorted,
-          activeIndex: -1,
-        };
-      }
-
-      const activeName = prev.combatants[prev.activeIndex]?.name;
-      const foundIndex =
-        typeof activeName === "string"
-          ? sorted.findIndex((c) => c?.name === activeName)
-          : -1;
-      const fallbackIndex =
-        sorted.length === 0 ? 0 : Math.max(0, Math.min(prev.activeIndex, sorted.length - 1));
-
-      return {
-        ...prev,
-        combatants: sorted,
-        activeIndex: foundIndex >= 0 ? foundIndex : fallbackIndex,
-      };
-    });
-  }, [combatants, activeIndex]);
-
-  // ---------------------------------------------------------------------------
-  // ------------------------ Combatant Functions ------------------------------
-  // ---------------------------------------------------------------------------
-
   function handleFlashDamage(indices: number[]) {
     setDamageFlashIndices(indices);
     setTimeout(() => setDamageFlashIndices([]), 500);
@@ -947,7 +857,8 @@ export default function InitiativeTracker() {
         },
       });
 
-      return [...prev].concat(updatedCombatant).sort((a, b) => b.totalStats.Speed - a.totalStats.Speed);
+      if (prev.some(c => c.uid === updatedCombatant.uid)) updatedCombatant.uid = "local:" + createLocalUid();
+      return [...prev, updatedCombatant];
     });
   }
 
@@ -982,10 +893,11 @@ export default function InitiativeTracker() {
     if (campaign.getActiveCampaignId() !== campaignId) {
       throw new Error("The campaign changed during sync. Sync again in the intended campaign.");
     }
-    setAppState((previous) => campaign.getActiveCampaignId() === campaignId
-      ? mergeNotionRoster(previous, records, (name) => pokemonByName.get(name), getSpeciesName, natureMap)
-      : previous,
-    );
+    setAppState(previous => {
+      if (campaign.getActiveCampaignId() !== campaignId) return previous;
+      const merged = mergeNotionRoster(previous, records, name => pokemonByName.get(name), getSpeciesName, natureMap);
+      return orderEncounter(merged, merged.combatants);
+    });
     return records.length + " Pokémon synced.";
   }
 
@@ -1050,23 +962,7 @@ export default function InitiativeTracker() {
         };
       });
 
-      if (stat !== "Speed") {
-        return {
-          ...prev,
-          combatants: updatedCombatants,
-        };
-      }
-
-      const { sorted, newActiveIndex } = sortCombatantsAndFixActive(
-        updatedCombatants,
-        prev.activeIndex
-      );
-
-      return {
-        ...prev,
-        combatants: sorted,
-        activeIndex: newActiveIndex,
-      };
+      return orderEncounter(prev, updatedCombatants);
     });
   }
 
@@ -1160,50 +1056,26 @@ export default function InitiativeTracker() {
   };
 
   const selectedCombatantIndex =
-    selectedCombatantName === null
+    selectedCombatantId === null
       ? null
-      : combatants.findIndex((c) => c?.name === selectedCombatantName);
+      : combatants.findIndex((c) => c?.uid === selectedCombatantId);
   const selectedCombatant =
     selectedCombatantIndex !== null && selectedCombatantIndex >= 0
       ? combatants[selectedCombatantIndex]
       : null;
 
   return (
-    <div className="p-4 bg-gradient-to-b from-blue-900 to-gray-800 min-h-screen border-4 border-yellow-500 rounded-lg shadow-lg font-['PokemonFRLG']">
-      {/* Top Buttons */}
-      <div className="flex space-x-4 mb-4">
-        <Button onClick={() => setCampaignModalOpen(true)}>Campaigns…</Button>
-
-        <Button onClick={() => setShowSettings(true)} className="ml-auto">
-          Settings
-        </Button>
-
-        <Button onClick={() => setShowAddModal(true)}>Add Combatant</Button>
-
-        <Button onClick={endCombat} className="bg-red-700 hover:bg-red-800 text-white">
-          End Combat
-        </Button>
-
-        <Button onClick={healAllCombatants} className="bg-green-600 hover:bg-green-700 text-white">
-          Heal All
-        </Button>
-
-        <Button onClick={() => setShowDamageModal(true)} className="ml-auto">
-          Damage Calculator
-        </Button>
-        <Button onClick={() => setShowHistory(true)}>
-          History
-        </Button>
-      </div>
-
-      {/* Optional: show hydration/persistence errors */}
-      {campaign.isHydrating ? (
-        <div className="mb-3 text-xs text-white/80">Loading campaign…</div>
-      ) : null}
-      {campaign.error ? (
-        <div className="mb-3 text-xs text-red-200">Save system: {campaign.error}</div>
-      ) : null}
-
+    <div className="battle-console dark">
+      <header className="console-nav">
+        <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker</div>
+        <nav aria-label="Encounter tools" className="utility-nav">
+          <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
+          <button onClick={() => setShowHistory(true)}>History</button>
+          <button onClick={() => setShowDamageModal(true)}>Damage Calculator</button>
+          <button onClick={() => setShowSettings(true)}>Settings</button>
+        </nav>
+      </header>
+      {campaign.isHydrating && <div role="status">Loading campaign…</div>}
       {campaign.error ? (
         <div className="mb-3 flex items-center gap-2 text-xs text-red-200">
           <span role="alert">Save system: {campaign.error}</span>
@@ -1213,24 +1085,16 @@ export default function InitiativeTracker() {
         </div>
       ) : null}
 
-      {/* Round / Next Turn + Weather */}
-      <div className="flex items-center space-x-4 mb-4">
-        {round === 0 ? (
-          <Button onClick={beginBattle} className="bg-green-600 hover:bg-green-700">
-            Begin Battle
-          </Button>
-        ) : (
-          <Button
-            onClick={openNextTurn}
-            disabled={combatants.length === 0}
-          >
-            Next Turn
-          </Button>
-        )}
-
-        <span className="text-white text-lg">Round {round}</span>
-
-        {/* ✅ Weather Controls */}
+      <header className="encounter-banner">
+        <div><p>{campaign.campaigns.find(c => c.id === campaign.activeId)?.name ?? "Encounter"}</p><h1>Battle console</h1></div>
+        <div className="turn-strip"><div><small>Round {round}</small>
+          <strong>{combatants[activeIndex]?.name ?? (round ? "Choose next combatant" : "Preparing encounter")}</strong></div>
+          <button disabled={!combatants.length} onClick={round ? openNextTurn : beginBattle}>
+            {round ? "Next Turn" : "Begin Battle"}
+          </button>
+        </div>
+      </header>
+      <details className="weather-bar"><summary>Field conditions · {weather.type}{weather.type !== "None" && (weather.isPermanent ? " · Permanent" : " · " + weather.turnsRemaining + " turns")}</summary>
         <div className="ml-auto flex items-center gap-3 bg-black/20 border border-white/20 rounded px-3 py-2">
           <div className="text-white text-sm font-semibold">Weather</div>
 
@@ -1308,7 +1172,7 @@ export default function InitiativeTracker() {
             />
           </div>
         </div>
-      </div>
+      </details>
 
       {/* Noncombatant Drawer */}
       <NoncombatantDrawer
@@ -1385,30 +1249,9 @@ export default function InitiativeTracker() {
               priority: 0,
             };
 
-            const sortedCombatants = [...combatantsWithoutOutgoing, updatedCombatant].sort(
-              (a, b) => b.totalStats.Speed - a.totalStats.Speed
-            );
-
-            let nextActiveIndex = prev.activeIndex;
-            if (prev.activeIndex === swappingCombatantIndex) {
-              const swappedIndex = sortedCombatants.findIndex((c) => c === updatedCombatant);
-              nextActiveIndex = swappedIndex >= 0 ? swappedIndex : 0;
-            } else {
-              const activeCombatant = prev.combatants[prev.activeIndex];
-              const foundIndex = activeCombatant
-                ? sortedCombatants.findIndex((c) => c === activeCombatant)
-                : -1;
-              nextActiveIndex =
-                foundIndex >= 0
-                  ? foundIndex
-                  : Math.max(0, Math.min(prev.activeIndex, sortedCombatants.length - 1));
-            }
-
-            return {
-              ...prev,
-              combatants: sortedCombatants,
-              activeIndex: nextActiveIndex,
-            };
+            return orderEncounter(prev, [...combatantsWithoutOutgoing, updatedCombatant], {
+              from: outgoing.uid, to: updatedCombatant.uid,
+            });
           });
 
           setNoncombatants((prev) =>
@@ -1421,7 +1264,17 @@ export default function InitiativeTracker() {
         }}
       />
 
-      {/* Combatants Table */}
+      <EncounterWorkspace key={JSON.stringify([campaign.activeId, combatants[activeIndex]?.uid, round])}
+        members={combatants} activeIndex={activeIndex} taken={turnsTakenThisRound} reserveCount={noncombatants.length}
+        trainerName={getTrainerNameById} add={() => setShowAddModal(true)} reserves={() => setDrawerState("full")}
+        edit={setEditingCombatantIndex} directDamage={setDamageTargetIndex} ability={openAbilityDetails}
+        weather={weather} stabMultiplier={stabMultiplier} effectivityScaling={effectivityScaling}
+        applyDamage={applyDamage} flash={handleFlashDamage} log={entry => addHistoryEntry(entry.title, entry.lines)}/>
+      <details className="table-tools"><summary>Roster management</summary>
+        <div className="panel-actions"><button onClick={healAllCombatants}>Heal All</button>
+          <button onClick={endCombat}>End Combat</button></div>
+        <div className="overflow-x-auto mt-3">
+
       <CombatantsTable
         combatants={combatants}
         activeIndex={activeIndex}
@@ -1430,7 +1283,7 @@ export default function InitiativeTracker() {
         onOpenAbilityDetails={openAbilityDetails}
         setRemoveIndex={setRemoveIndex}
         setSelectedStat={setSelectedStat}
-        setSelectedCombatantName={setSelectedCombatantName}
+        setSelectedCombatantId={setSelectedCombatantId}
         updateHP={updateHP}
         updatePP={updatePP}
         handleStatusChange={handleStatusChange}
@@ -1444,6 +1297,9 @@ export default function InitiativeTracker() {
         openStatusModal={openStatusModal}
         damageFlashIndices={damageFlashIndices}
       />
+
+        </div>
+      </details>
 
       {/* Remove Combatant Modal */}
       <RemoveCombatantModal
@@ -1478,7 +1334,7 @@ export default function InitiativeTracker() {
         combatants={combatants}
         suggested={suggestedNextIndex}
         chosen={chosenNextIndex}
-        setChosen={setChosenNextIndex}
+        setChosen={index => setChosenNextId(index == null ? null : combatants[index]?.uid ?? null)}
         onConfirm={handleNextTurnConfirmed}
         turnsTakenThisRound={turnsTakenThisRound}
         activeIndex={activeIndex}
@@ -1525,7 +1381,7 @@ export default function InitiativeTracker() {
         combatant={selectedCombatant}
         onClose={() => {
           setSelectedStat(null);
-          setSelectedCombatantName(null);
+          setSelectedCombatantId(null);
         }}
         adjustStage={adjustStage}
       />
@@ -1562,15 +1418,7 @@ export default function InitiativeTracker() {
               const updatedCombatants = prev.combatants.map((c, i) =>
                 i === editingCombatantIndex ? updatedCombatant : c
               );
-              const { sorted, newActiveIndex } = sortCombatantsAndFixActive(
-                updatedCombatants,
-                prev.activeIndex
-              );
-              return {
-                ...prev,
-                combatants: sorted,
-                activeIndex: newActiveIndex,
-              };
+              return orderEncounter(prev, updatedCombatants);
             });
             setEditingCombatantIndex(null);
           }}

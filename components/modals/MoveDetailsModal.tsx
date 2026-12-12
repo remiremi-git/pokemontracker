@@ -36,7 +36,7 @@ function TagPill({ tag }: { tag: string }) {
   );
 }
 
-function renderTextWithLinks(input?: unknown) {
+export function renderTextWithLinks(input?: unknown) {
   if (input === null || input === undefined) return null;
 
   let text: string;

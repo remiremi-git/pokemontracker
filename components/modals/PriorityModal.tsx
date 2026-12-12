@@ -38,12 +38,12 @@ export default function PriorityModal({
       </h2>
 
       <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-        {combatants.map((c, idx) => (
-          <label key={idx} className="flex items-center space-x-2">
+        {combatants.map((c) => (
+          <label key={c.uid} className="flex items-center space-x-2">
             <input
               type="checkbox"
-              checked={!!selections[c.name]}
-              onChange={() => toggle(c.name)}
+              checked={!!selections[c.uid]}
+              onChange={() => toggle(c.uid)}
             />
             <span>{c.name}</span>
           </label>

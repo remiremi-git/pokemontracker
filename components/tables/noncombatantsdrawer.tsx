@@ -307,7 +307,7 @@ export default function NoncombatantDrawer(props: any) {
   return (
     <div
       className={`fixed top-0 left-0 z-50 h-screen bg-gray-900 border-r border-gray-500 transition-all duration-300 ${
-        drawerState === "closed" ? "w-12" : drawerState === "preview" ? "w-80" : "w-screen"
+        drawerState === "closed" ? "hidden" : drawerState === "preview" ? "w-80" : "w-screen"
       } overflow-hidden`}
     >
       {/* Drawer Toggle Buttons */}
@@ -344,7 +344,8 @@ export default function NoncombatantDrawer(props: any) {
           </>
         ) : (
           <button
-            onClick={() => setDrawerState("preview")}
+            onClick={() => { setDrawerState("closed"); props.setSwappingCombatantIndex?.(null); }}
+            aria-label="Close reserves"
             className="p-2 text-white bg-gray-700 rounded-full shadow-lg"
           >
             {drawerState === "closed" ? "❯" : "❮"}
