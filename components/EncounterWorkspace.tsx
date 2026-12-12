@@ -1,3 +1,4 @@
+import { AbilityAtAction } from "@/components/AbilityNotice";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Layers3, Plus, Zap } from "lucide-react";
 import { effectiveSpeed } from "@/lib/encounterOrder";
@@ -72,6 +73,7 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         ) : <p>No moves assigned.</p>}</div>
         {member.ability && <AbilityEffect name={member.ability}/>}
         {member.item && <p>Held item · {member.item}</p>}
+        <AbilityAtAction holder={member} categories={["On Stat Change","Free Action","Trigger","On Status"]}/>
         <div className="stat-grid">{["Speed","Attack","Defense","SpecialAttack","SpecialDefense","Accuracy","Evasion"].map(stat => {
           const stage = member.stageModifiers?.[stat] ?? 0;
           const value = stat === "Speed" ? effectiveSpeed(member) : calculateModifiedStat(member.totalStats?.[stat] ?? 0, stage);

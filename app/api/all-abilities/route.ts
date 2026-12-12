@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchAllAbilitiesFromNotion } from "../../../packages/notion-sync/src/fetchers";
+import categories from "../../../data/ability-categories.json";
 import bundled from "../../../public/pokemon-tabletop/abilities.json";
 import { createCatalogReader } from "../../../lib/catalogReader";
 
@@ -8,7 +9,8 @@ const read = createCatalogReader(
     notionToken: process.env.NOTION_API_KEY ?? "",
     abilitiesDatabaseId: process.env.NOTION_ABILITIES_DB_ID ?? "",
   }),
-  { items: bundled.abilities, updatedAt: Date.parse(bundled.updatedAt), version: bundled.version },
+  { items: bundled.abilities.map(ability => ({ ...ability,
+      category: (categories as Record<string,string>)[ability.id] ?? ability.category })), updatedAt: Date.parse(bundled.updatedAt), version: bundled.version },
 );
 
 async function respond(force = false) {

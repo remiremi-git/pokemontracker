@@ -35,7 +35,7 @@ export function EditablePoints({ label, name, value, max, change, minion }: {
       aria-label={label + " for " + name} onFocus={event => event.target.select()}
       onKeyDown={event => {
         if (event.key === "Escape") event.currentTarget.value = String(value);
-        if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape" || event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
       }}
       onBlur={event => {
         const n = event.currentTarget.valueAsNumber;

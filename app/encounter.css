@@ -155,3 +155,7 @@
 .reference-body {max-height:clamp(100px,20vh,180px);overflow:auto;padding:4px 8px;border-left:2px solid var(--line)}
 .move-meta {display:flex;gap:12px}
 .move-heading {margin-top:0}
+
+.ability-notice {margin:8px 0;padding:8px 12px;border-left:3px solid #d3a361;border-radius:4px;background:#302b25;color:#f6ead5}
+.ability-notice small,.ability-notice strong {display:block}.ability-notice small {color:#edca99;font-size:12px}
+.ability-notice a {text-decoration:underline}

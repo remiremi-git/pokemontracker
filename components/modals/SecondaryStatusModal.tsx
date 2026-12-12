@@ -1,3 +1,4 @@
+import { AbilityAtAction } from "@/components/AbilityNotice";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -85,6 +86,7 @@ const SecondaryStatusModal: React.FC<SecondaryStatusModalProps> = ({
       <h2 className="text-lg font-bold mb-3 text-center">
         Volatile Statuses for {combatant.name}
       </h2>
+      <AbilityAtAction holder={combatant} categories={["On Status","On Hit"]}/>
 
       <div className="space-y-2 max-h-60 overflow-y-auto">
         {statuses.map((status, index) => (

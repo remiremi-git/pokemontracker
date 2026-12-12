@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderEncounter } from "@/lib/encounterOrder";
+import { abilityCatalog } from "@/lib/catalogClient";
+import { abilityNotice, type AbilityHolder, type AbilityNotice } from "@/lib/abilityNotifications";
+import { AbilityCard } from "./AbilityNotice";
+import TurnDialog from "./modals/TurnDialog";
 import EncounterWorkspace from "./EncounterWorkspace";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
@@ -359,6 +363,23 @@ export default function InitiativeTracker() {
     setState: setAppState,
   });
 
+  const [notices, setNotices] = useState<AbilityNotice[]>([]);
+  useEffect(() => { setNotices([]); }, [campaign.activeId]);
+
+  function remind(holder: AbilityHolder | undefined, category: string, trigger: string) {
+    if (!holder?.ability) return;
+    const campaignId = campaign.getActiveCampaignId();
+    void abilityCatalog.load().then(({items}) => {
+      if (campaignId !== campaign.getActiveCampaignId()) return;
+      const notice = abilityNotice(items, holder, [category], trigger);
+      if (notice) setNotices(previous => [...previous, notice]);
+    });
+  }
+
+  function checkFaint(mon: any, nextHP: number) {
+    if (mon?.totalStats.HP > 0 && nextHP <= 0) remind(mon, "On Faint", "Fainted");
+  }
+
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
 
   // ========== Status Damage States (UI-only, not persisted) ==========
@@ -497,6 +518,7 @@ export default function InitiativeTracker() {
   }
 
   function beginBattle() {
+    combatants.forEach(mon => remind(mon, "On Enter", "Battle start"));
     addHistoryEntry("Begin Combat", []);
     setRound(1);
     setActiveIndex(-1);
@@ -530,6 +552,7 @@ export default function InitiativeTracker() {
 
     setNextTurnModalOpen(false);
     if (activeIndex >= 0) processEndOfTurnEffects();
+    remind(combatants[nextIndex], "On Turn Start", "Turn start");
     const nextId = combatants[nextIndex].uid;
     const completedIds = new Set(completedAfterConfirm.map(index => combatants[index].uid));
     setAppState(prev => ({
@@ -540,6 +563,7 @@ export default function InitiativeTracker() {
   }
 
   function processEndOfTurnEffects() {
+    remind(combatants[activeIndex], "On Turn End", "Turn end");
     const damageLog: { name: string; amount: number; source: string }[] = [];
 
     const updatedCombatants = combatants.map((c, i) => {
@@ -642,6 +666,7 @@ export default function InitiativeTracker() {
       setShowStatusDamageModal(true);
     }
 
+    updatedCombatants.forEach((mon, i) => checkFaint(combatants[i], mon.totalStats.HP));
     setCombatants(updatedCombatants);
   }
 
@@ -828,6 +853,7 @@ export default function InitiativeTracker() {
   }
 
   function addCombatantToList(newCombatant: any) {
+    if (round > 0) remind(newCombatant, "On Enter", "Entered battle");
     setCombatants((prev) => {
       if (!prev) return [newCombatant];
 
@@ -903,12 +929,14 @@ export default function InitiativeTracker() {
 
   function handleEditCombatant(updatedCombatant: any) {
     const withUid = ensureUid(updatedCombatant);
+    checkFaint(combatants.find(c => c.uid === withUid.uid), withUid.totalStats.HP);
     setCombatants((prev) =>
       prev.map((c) => (isSameMon(c, withUid) ? withUid : c))
     );
   }
 
   function updateHP(index: number, newHP: number) {
+    checkFaint(combatants[index], newHP);
     setCombatants((prev) =>
       prev.map((c, i) =>
         i === index
@@ -941,6 +969,8 @@ export default function InitiativeTracker() {
   }
 
   function adjustStage(uid: string, stat: string, delta: number) {
+    const mon = combatants.find(c => c.uid === uid);
+    if (mon && Math.abs((mon.stageModifiers?.[stat] ?? 0) + delta) <= 6) remind(mon, "On Stat Change", stat + " stage change");
     setAppState((prev) => {
       const updatedCombatants = prev.combatants.map((combatant) => {
         if (combatant.uid !== uid) return combatant;
@@ -961,6 +991,7 @@ export default function InitiativeTracker() {
   }
 
   function handleStatusChange(index: number, status: string, turns: number) {
+    if (status !== "None" && status !== combatants[index]?.status?.name) remind(combatants[index], "On Status", status);
     setCombatants((prev) =>
       prev.map((c, i) =>
         i === index ? { ...c, status: status !== "None" ? { name: status, turns } : null } : c
@@ -970,6 +1001,7 @@ export default function InitiativeTracker() {
 
   function applyDirectDamage(damage: number) {
     if (damageTargetIndex === null) return;
+    checkFaint(combatants[damageTargetIndex], combatants[damageTargetIndex].totalStats.HP - damage);
 
     setCombatants((prev) =>
       prev.map((c, i) =>
@@ -988,6 +1020,7 @@ export default function InitiativeTracker() {
   }
 
   function applyDamage(damageResults: { index: number; damage: number }[]) {
+    damageResults.forEach(({index,damage}) => checkFaint(combatants[index], combatants[index]?.totalStats.HP - damage));
     const damageById = new Map(damageResults.map(hit => [combatants[hit.index]?.uid, hit.damage]));
     setCombatants((prev) =>
       prev.map(c => {
@@ -1195,6 +1228,7 @@ export default function InitiativeTracker() {
         setSwappingCombatantIndex={setSwappingCombatantIndex}
         handleSwap={(noncombatantToSwapIn: any) => {
           if (swappingCombatantIndex === null) return;
+          if (round > 0) remind(noncombatantToSwapIn, "On Enter", "Entered battle");
 
           const outgoing = {
             ...combatants[swappingCombatantIndex],
@@ -1356,6 +1390,7 @@ export default function InitiativeTracker() {
           combatant={combatants[editingCombatantIndex]}
           context="combatant"
           onConfirm={(updatedCombatant: any) => {
+            checkFaint(combatants[editingCombatantIndex], updatedCombatant.totalStats.HP);
             setAppState((prev) => {
               const updatedCombatants = prev.combatants.map((c, i) =>
                 i === editingCombatantIndex ? updatedCombatant : c
@@ -1438,6 +1473,11 @@ export default function InitiativeTracker() {
           </div>
         </div>
       )}
+
+      {notices[0] && <TurnDialog title="Ability reminder" onClose={() => setNotices(queue => queue.slice(1))}>
+        <AbilityCard notice={notices[0]}/>
+        <button onClick={() => setNotices(queue => queue.slice(1))}>{notices.length > 1 ? "Next reminder" : "Done"}</button>
+      </TurnDialog>}
 
       {/* ✅ NEW: Campaign picker modal */}
       <CampaignPickerModal

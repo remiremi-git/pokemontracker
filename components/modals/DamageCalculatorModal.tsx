@@ -1,3 +1,4 @@
+import { AbilityAtAction } from "@/components/AbilityNotice";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -527,6 +528,9 @@ export default function DamageCalculatorModal({
 
         </details>
         {/* Preview */}
+        <AbilityAtAction holder={attacker ?? undefined} categories={["On Move"]}/>
+        {defenderIndices.map(i => <AbilityAtAction key={safeCombatants[i].uid} holder={safeCombatants[i]} categories={["On Hit"]}/>)}
+        {attacker && safeCombatants.map(mon => <AbilityAtAction key={mon.uid} holder={mon} categories={["Trigger"]}/>)}
         {damageResults.length > 0 && (
           <div className="mt-4 bg-gray-800 p-2 rounded">
             <div className="flex items-center justify-between mb-2">
