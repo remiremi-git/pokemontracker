@@ -141,9 +141,14 @@ export function mergeNotionRoster<T extends RosterState>(
     if (!trainerId || !notionId) continue;
     const key = nameKey(trainerId, record.name);
     const local = unlinked.get(key);
-    const matching = slots.get(notionId) ??
-      (nameCounts.get(key) === 1 && local?.length === 1 ? local : undefined);
-    if (matching) {
+    const linked = slots.get(notionId) ?? [];
+    const uniqueLocal = nameCounts.get(key) === 1 && local?.length === 1 ? local[0] : undefined;
+    // Older syncs could create a linked reserve beside an existing unlinked combatant.
+    // Keep both local UIDs and their individual encounter state when repairing that pair.
+    const repairPair = linked.length === 1 && linked[0].roster === noncombatants && uniqueLocal?.roster === combatants;
+    const matching = [...linked];
+    if (uniqueLocal && (!linked.length || repairPair)) matching.push(uniqueLocal);
+    if (matching.length) {
       for (const { roster, index } of matching) roster[index] = mergedMember(record, trainerId, notionId, roster[index]);
     } else {
       noncombatants.push(mergedMember(record, trainerId, notionId));

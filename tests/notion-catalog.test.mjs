@@ -265,6 +265,14 @@ test("sync matches a unique existing local participant, updates linked copies, a
   assert.equal(result.noncombatants.length,0);
   const linked={...local,notionId:"row"};
   assert.deepEqual(merge([linked],[{...linked,uid:"reserve"}]).noncombatants[0].moves,record.moves);
+  const repaired=merge([local],[{...linked,uid:"reserve",totalStats:{HP:12}}]);
+  assert.deepEqual(repaired.combatants[0].moves,record.moves);
+  assert.equal(repaired.combatants[0].uid,local.uid);
+  assert.equal(repaired.combatants[0].totalStats.HP,3);
+  assert.equal(repaired.noncombatants.length,1);
+  assert.equal(repaired.noncombatants[0].uid,"reserve");
+  assert.equal(repaired.noncombatants[0].totalStats.HP,12);
+  assert.deepEqual(merge(repaired.combatants,repaired.noncombatants),repaired);
   const ambiguous=merge([local,{...local,uid:"second"}]);
   assert.equal(ambiguous.noncombatants.length,1);
   assert.deepEqual(ambiguous.combatants[0].moves,[]);
