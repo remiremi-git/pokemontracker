@@ -9,6 +9,13 @@ type CampaignMeta = {
   updatedAt: number;
 };
 
+type SavedEncounter = {
+  round?: number;
+  activeIndex?: number;
+  combatants?: { name?: string }[];
+  noncombatants?: unknown[];
+};
+
 type Props = {
   isOpen: boolean;
   onClose: () => void;
@@ -17,6 +24,8 @@ type Props = {
   activeId: string | null;
 
   onCreate: (name: string) => Promise<void>;
+  readSavedState: (id: string) => SavedEncounter | null;
+  onPrepare: (id: string) => Promise<boolean>;
   onLoad: (id: string) => Promise<boolean>;
   onRename: (id: string, name: string) => Promise<boolean>;
   onDelete: (id: string) => Promise<void>;
@@ -43,6 +52,8 @@ export default function CampaignPickerModal({
   activeId,
   onCreate,
   onLoad,
+  onPrepare,
+  readSavedState,
   onRename,
   onDelete,
   onDuplicate,
@@ -59,6 +70,9 @@ export default function CampaignPickerModal({
   const sorted = useMemo(() => {
     return [...campaigns].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [campaigns]);
+
+  const saved = useMemo(() => isOpen ? new Map(campaigns.map(c => [c.id, readSavedState(c.id)])) : new Map<string, SavedEncounter | null>(),
+    [campaigns, isOpen, readSavedState]);
 
   if (!isOpen) return null;
 
@@ -133,6 +147,10 @@ export default function CampaignPickerModal({
           ) : (
             <ul className="divide-y">
               {sorted.map((c) => {
+                const encounter = saved.get(c.id);
+                const round = encounter?.round ?? 0;
+                const combatants = encounter?.combatants ?? [];
+                const activeName = combatants[encounter?.activeIndex ?? -1]?.name;
                 const isActive = c.id === activeId;
                 const isRenaming = renamingId === c.id;
 
@@ -181,6 +199,10 @@ export default function CampaignPickerModal({
                                 </span>
                               ) : null}
                             </div>
+                            <p className="campaign-progress">
+                              {encounter ? (round > 0 ? "Round " + round + " · " + (activeName ?? "Awaiting next turn") : "Ready to prepare") : "Saved encounter unavailable"}
+                            </p>
+                            {encounter && <p className="text-xs text-slate-300">{combatants.length} in initiative · {encounter.noncombatants?.length ?? 0} in reserves</p>}
                             <div className="mt-1 text-xs text-slate-300">
                               Updated: {formatDate(c.updatedAt)}
                             </div>
@@ -201,8 +223,13 @@ export default function CampaignPickerModal({
                             }}
                             disabled={busyId === c.id}
                           >
-                            Load
+                            {round > 0 ? "Resume" : "Load"}
                           </Button>
+                          <Button variant="outline" disabled={busyId === c.id || !encounter} onClick={async () => {
+                            setBusyId(c.id);
+                            try { if (await onPrepare(c.id)) onClose(); }
+                            finally { setBusyId(null); }
+                          }}>Prepare roster</Button>
 
                           <Button
                             variant="outline"

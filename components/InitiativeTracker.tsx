@@ -853,31 +853,50 @@ export default function InitiativeTracker() {
     return uniqueName;
   }
 
-  function addCombatantToList(newCombatant: any) {
-    if (round > 0) remind(newCombatant, "On Enter", "Entered battle");
-    setCombatants((prev) => {
-      if (!prev) return [newCombatant];
+  function prepareCombatant(newCombatant: any, prev: AppState["combatants"]) {
+    const baseName = newCombatant.name.trim();
+    const uniqueName = getUniqueCombatantName(prev, baseName);
 
-      const baseName = newCombatant.name.trim();
-      const uniqueName = getUniqueCombatantName(prev, baseName);
-
-      const updatedCombatant = ensureUid({
-        ...newCombatant,
-        name: uniqueName,
-        types: newCombatant.types || [],
-        totalStats: {
-          ...newCombatant.totalStats,
-          HP: newCombatant.totalStats.HP ?? 1,
-          maxHP: newCombatant.totalStats.maxHP ?? 1,
-          PP: newCombatant.totalStats.PP ?? (newCombatant.level + 15),
-          maxPP: newCombatant.totalStats.maxPP ?? (newCombatant.level + 15),
-          priority: 0,
-        },
-      });
-
-      if (prev.some(c => c.uid === updatedCombatant.uid)) updatedCombatant.uid = "local:" + createLocalUid();
-      return [...prev, updatedCombatant];
+    const updatedCombatant = ensureUid({
+      ...newCombatant,
+      name: uniqueName,
+      types: newCombatant.types || [],
+      totalStats: {
+        ...newCombatant.totalStats,
+        HP: newCombatant.totalStats.HP ?? 1,
+        maxHP: newCombatant.totalStats.maxHP ?? 1,
+        PP: newCombatant.totalStats.PP ?? (newCombatant.level + 15),
+        maxPP: newCombatant.totalStats.maxPP ?? (newCombatant.level + 15),
+        priority: 0,
+      },
     });
+
+    if (prev.some(c => c.uid === updatedCombatant.uid)) updatedCombatant.uid = "local:" + createLocalUid();
+    return updatedCombatant;
+  }
+
+  function addCombatantToList(newCombatant: any) {
+    const prepared = prepareCombatant(newCombatant, combatants);
+    if (round > 0) remind(prepared, "On Enter", "Entered battle");
+    setCombatants(prev => [...prev, prepared]);
+  }
+
+  function promoteReserves(ids: string[]) {
+    const selection = new Set(ids);
+    const additions = [...combatants];
+    const promoted = new Set<string>();
+    for (const reserve of noncombatants) {
+      if (!selection.has(reserve.uid) || reserve.totalStats.HP <= 0) continue;
+      const prepared = prepareCombatant(reserve, additions);
+      additions.push(prepared);
+      promoted.add(reserve.uid);
+      if (round > 0) remind(prepared, "On Enter", "Entered battle");
+    }
+    if (!promoted.size) return;
+    setAppState(prev => ({
+      ...orderEncounter(prev, additions),
+      noncombatants: prev.noncombatants.filter(mon => !promoted.has(mon.uid)),
+    }));
   }
 
   const [syncProgress, setSyncProgress] = useState("");
@@ -920,12 +939,6 @@ export default function InitiativeTracker() {
     });
     const moveCount = records.reduce((count, record) => count + record.moves.length, 0);
     return `${records.length} Pokémon synced with ${moveCount} move assignments.`;
-  }
-
-  function handleAddCombatant(newCombatant: any) {
-    addCombatantToList(newCombatant);
-
-    setShowAddModal(false);
   }
 
   function handleEditCombatant(updatedCombatant: any) {
@@ -1209,7 +1222,7 @@ export default function InitiativeTracker() {
         updateNoncombatantStatus={updateNoncombatantStatus}
         updateNoncombatantHP={updateNoncombatantHP}
         updateNoncombatantPP={updateNoncombatantPP}
-        addCombatant={handleAddCombatant}
+        onPromoteReserves={promoteReserves}
         getTrainerNameById={getTrainerNameById}
         trainers={trainers}
         onAddTrainer={addTrainer}
@@ -1487,7 +1500,19 @@ export default function InitiativeTracker() {
         campaigns={campaign.campaigns}
         activeId={campaign.activeId}
         onCreate={campaign.createCampaign}
-        onLoad={campaign.loadCampaign}
+        onLoad={async id => {
+          if (!await campaign.loadCampaign(id)) return false;
+          setDrawerState("closed");
+          setSwappingCombatantIndex(null);
+          return true;
+        }}
+        readSavedState={campaign.readSavedState}
+        onPrepare={async id => {
+          if (!await campaign.loadCampaign(id)) return false;
+          setSwappingCombatantIndex(null);
+          setDrawerState("full");
+          return true;
+        }}
         onRename={campaign.renameCampaign}
         onDelete={campaign.deleteCampaign}
         onDuplicate={campaign.duplicateCampaign}

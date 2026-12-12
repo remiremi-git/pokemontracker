@@ -154,8 +154,13 @@ export function useCampaignPersistence<TState>({
     }, "Failed to import campaign");
   }
 
+  const readSavedState = useCallback((id: CampaignId) => {
+    try { return store.load(id); } catch { return null; }
+  }, [store]);
+
   return {
     campaigns,
+    readSavedState,
     activeId,
     getActiveCampaignId: () => current.current.id,
     isHydrating,

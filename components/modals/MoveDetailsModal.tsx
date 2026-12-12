@@ -1,3 +1,4 @@
+import { useAllMoves } from "@/lib/useAllMoves";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
@@ -236,4 +237,15 @@ export default function MoveDetailsModal({
         </div>
     </ConsoleDialog>
   );
+}
+
+export function MoveReference({name, onClose}: {name: string; onClose: () => void}) {
+  const {moves, loading, error, refreshMoves} = useAllMoves();
+  const move = moves.find(entry => entry.name.trim().toLowerCase() === name.trim().toLowerCase());
+  if (move) return <MoveDetailsModal isOpen move={move} onClose={onClose}/>;
+  return <ConsoleDialog title={name} kind="reference" onClose={onClose}>
+    <DialogHeading>{name}</DialogHeading>
+    <p role="status">{loading ? "Loading move reference…" : "Move reference unavailable."}</p>
+    <div className="dialog-actions">{error && <button onClick={refreshMoves}>Retry catalog</button>}<button onClick={onClose}>Close</button></div>
+  </ConsoleDialog>;
 }

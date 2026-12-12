@@ -2,6 +2,7 @@
 import { ConfirmAction } from "../modals/ConsoleDialog";
 
 import React, { useMemo, useState, useEffect, useRef } from "react";
+import { MoveReference } from "../modals/MoveDetailsModal";
 import EditCombatantModal from "../modals/EditCombatantModal";
 import { AbilityEffect, Points, StatusControl, TypeBadges } from "../ParticipantControls";
 
@@ -17,7 +18,7 @@ export default function ReservePanel(props: any) {
     updateNoncombatantStatus,
     updateNoncombatantHP,
     updateNoncombatantPP,
-    addCombatant,
+    onPromoteReserves,
     trainers = [],
     onAddTrainer,
     onUpdateTrainerNotionId = () => {},
@@ -47,6 +48,7 @@ export default function ReservePanel(props: any) {
       ? noncombatants.filter((mon: any) => mon.trainerId === swappingTrainerId)
       : noncombatants;
 
+  const [referenceName, setReferenceName] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const editingNoncombatant = noncombatants.find((member: any) => member.uid === editingUid);
@@ -295,7 +297,7 @@ export default function ReservePanel(props: any) {
 
   return <div className="reserve-panel" hidden={drawerState === "closed"}>
     {drawerState !== "closed" && <div>
-      <div className="roster-tools"><button aria-label="Close reserves" onClick={() => { setDrawerState("closed"); props.setSwappingCombatantIndex(null); }}>← Initiative</button>
+      <div className="roster-tools"><button aria-label="Close reserves" onClick={() => { setReferenceName(null); setDrawerState("closed"); props.setSwappingCombatantIndex(null); }}>← Initiative</button>
         <button onClick={() => setShowAddModal(true)}>+ Add Noncombatant</button>
         <button onClick={onOpenAddTrainer}>+ Add Trainer</button></div>
       <div className="reserve-toolbar"><input aria-label="Filter by trainer" placeholder="Filter by trainer..." value={trainerFilter} onChange={e=>setTrainerFilter(e.target.value)}/>
@@ -305,9 +307,13 @@ export default function ReservePanel(props: any) {
       {swappingCombatantIndex !== null && <p>Choose a reserve for {combatants[swappingCombatantIndex]?.name}.</p>}
       {grouped.map(({trainerId, trainerName, mons}) => {
         const key = trainerId ?? trainerName;
+        const eligible = mons.filter((mon: any) => mon.totalStats.HP > 0);
         const trainer = trainers.find((t:any)=>t.id===trainerId);
         return <section className="reserve-group" key={key}>
           <div className="reserve-toolbar"><button aria-expanded={!collapsed[key]} onClick={()=>toggleGroup(key)}>{collapsed[key] ? "▸" : "▾"} {trainerName} ({mons.length})</button>
+          {swappingCombatantIndex === null && eligible.length > 1 && <button
+            onClick={() => onPromoteReserves(eligible.map((mon: any) => mon.uid))}
+            aria-label={"Add all ready " + trainerName + " reserves to initiative"}>Add {eligible.length} to initiative</button>}
           {trainer && <details><summary>Trainer settings</summary><div className="reserve-toolbar">
             {renamingTrainerId===trainerId ? <><input aria-label="Trainer name" value={renameValue} onChange={e=>setRenameValue(e.target.value)}/>
               <button onClick={()=>{if(renameValue.trim()){onRenameTrainer(trainerId,renameValue.trim());setRenamingTrainerId(null);}}}>Save</button><button onClick={()=>setRenamingTrainerId(null)}>Cancel</button></> :
@@ -320,14 +326,18 @@ export default function ReservePanel(props: any) {
             return <article key={getStableKey(mon)} className="reserve-member"><header><strong>{mon.name}</strong><TypeBadges types={mon.types}/>
               <button aria-label={"Edit "+mon.name} onClick={()=>setEditingUid(mon.uid)}>Edit</button></header>
               {mon.ability && <AbilityEffect name={mon.ability}/>}
+              {mon.moves?.length > 0 && <div className="reserve-moves" aria-label={mon.name + " moves"}>
+                {mon.moves.map((move: string) => <button key={move} onClick={() => setReferenceName(move)}>{move}</button>)}
+              </div>}
               <div className="reserve-toolbar">{(["HP","PP"] as const).map(kind=><span key={kind}>{kind} <Points label={kind} name={mon.name} value={mon.totalStats[kind]} max={mon.totalStats["max"+kind]} change={n=>(kind==="HP"?updateNoncombatantHP:updateNoncombatantPP)(idx,n)}/></span>)}</div>
               <StatusControl name={mon.name} status={mon.status} change={(s,n)=>updateNoncombatantStatus(idx,s,n)}/>
               <div className="panel-actions">{swappingCombatantIndex !== null ? <button onClick={()=>handleSwap(mon)}>Swap in {mon.name}</button> :
-              <button disabled={mon.totalStats.HP===0} onClick={()=>{addCombatant(mon);removeNoncombatant(idx);}}>Promote {mon.name}</button>}
+              <button disabled={mon.totalStats.HP<=0} onClick={()=>onPromoteReserves([mon.uid])}>Promote {mon.name}</button>}
               <button aria-label={"Remove "+mon.name} onClick={()=>removeNoncombatant(idx)}>Remove</button></div></article>;
           })}
         </section>;
       })}
+      {referenceName && <MoveReference name={referenceName} onClose={() => setReferenceName(null)}/>}
       <details className="reserve-cleanup"><summary>Cleanup</summary><button onClick={()=>setConfirmation({title:"Purge unassigned Pokémon?",message:"Remove Pokémon without a trainer from the campaign.",action:"Purge",apply:onPurgeUnassignedPokemon})}>Purge Unassigned Pokémon</button></details>
           {confirmation && <ConfirmAction title={confirmation.title} message={confirmation.message} action={confirmation.action}
             onCancel={()=>setConfirmation(null)} onConfirm={()=>{confirmation.apply();setConfirmation(null);}}/>}
