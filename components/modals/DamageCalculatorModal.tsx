@@ -158,7 +158,7 @@ export default function DamageCalculatorModal({
   const { shouldRender, state } = useModalAnimation(isOpen);
   if (!shouldRender) return null;
 
-  const modalAnimClass = state === "closing" ? "modal-exit" : "modal-enter";
+  const modalAnimClass = embedded ? "" : state === "closing" ? "modal-exit" : "modal-enter";
 
   function getDamageStatKeys() {
     const baseAtkKey = isPhysical ? "Attack" : "SpecialAttack";
@@ -326,7 +326,7 @@ export default function DamageCalculatorModal({
     >
       <div className="overflow-y-auto pr-2 max-h-[calc(85vh-2rem)]">
         {/* Attacker */}
-        {!compact && <div className="mb-2">
+        {<div className="mb-2">
           <label className="block mb-1">Attacker:</label>
           <Select
             value={attackerId ?? ""}
@@ -396,7 +396,7 @@ export default function DamageCalculatorModal({
           </div>
         </div>
 
-        <details open={compact ? undefined : true} className="mb-2">
+        <details open className="mb-2">
           <summary className={compact ? "cursor-pointer py-1" : "hidden"}>Damage options · Power {movePower} · {isPhysical ? "Physical" : "Special"}</summary>
         {/* Move Power */}
         <div className="mb-2">

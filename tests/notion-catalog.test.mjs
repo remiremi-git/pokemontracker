@@ -293,3 +293,23 @@ test("retry exhaustion or campaign change yields no partial records to apply", a
   await assert.rejects(apply(()=>attempts===0),/campaign changed/);
   assert.equal(attempts,1);assert.equal(current,saved);
 });
+
+test("derived stats, legacy fractions, stage modifiers and special criticals use whole stats", () => {
+  const derive = require("../lib/computeDerivedStats.ts").default;
+  const { effectiveSpeed } = require("../lib/encounterOrder.ts");
+  const { explainDamage } = require("../lib/damageRules.ts");
+  const stats = derive({ level: 7, baseHP: 43, baseSpeed: 65, baseAttack: 57, baseDefense: 61, baseSpAttack: 64, baseSpDefense: 42 });
+  assert.equal(stats.Speed, 19);
+  assert.equal(stats.Attack, 17);
+  assert.ok(Object.values(stats).every(Number.isInteger));
+  const attacker = { totalStats: {Speed: 19.9, SpecialAttack: 19.9}, stageModifiers: {Speed: 1, SpecialAttack: -1}, status: {name:"Frostbite"} };
+  assert.equal(effectiveSpeed(attacker), 28);
+  const defender = {totalStats: {SpecialDefense: 15.7}, types:["Ice"]};
+  const options = {attackStat:"SpecialAttack", defenseStat:"SpecialDefense", isPhysical:false, crit:false,
+    ignoreStatus:false, moveType:"Fire", movePower:50, weather:{type:"Hail"}, stabMultiplier:1, overrideEffectivity:"Normal", effectivityScaling:"Strong"};
+  const normal = explainDamage(attacker, defender, options);
+  assert.equal(normal.attack, 6);
+  assert.equal(normal.defense, 22);
+  assert.equal(explainDamage(attacker, defender, {...options, crit:true}).attack, 9);
+  assert.equal(explainDamage(attacker, defender, {...options, crit:true, ignoreStatus:true}).attack, 19);
+});

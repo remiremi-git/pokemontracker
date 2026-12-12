@@ -25,6 +25,31 @@ export function Points({ label, name, value, max, change }: {
     }} /><small>/ {max}</small></label>;
 }
 
+export function EditablePoints({ label, name, value, max, change, minion }: {
+  label: "HP" | "PP"; name: string; value: number; max: number; change: (n: number) => void; minion?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const percent = max > 0 ? Math.max(0, Math.min(100, value / max * 100)) : 0;
+  return <div className="editable-points">
+    {editing ? <input autoFocus type="number" min={0} max={max} defaultValue={value}
+      aria-label={label + " for " + name} onFocus={event => event.target.select()}
+      onKeyDown={event => {
+        if (event.key === "Escape") event.currentTarget.value = String(value);
+        if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
+      }}
+      onBlur={event => {
+        const n = event.currentTarget.valueAsNumber;
+        if (Number.isFinite(n)) change(Math.min(max, Math.max(0, Math.trunc(n))));
+        setEditing(false);
+      }}/> :
+      <button aria-label={"Edit " + label + " for " + name} onClick={() => setEditing(true)}>
+        {value} <small>/ {max}</small>
+      </button>}
+    {label === "HP" && <><div className="hp-track" data-band={percent <= 25 ? "red" : percent <= 50 ? "yellow" : "green"}>
+      <i style={{width: percent + "%"}}/></div>{minion && <small>{Math.ceil(percent / 25)} minions</small>}</>}
+  </div>;
+}
+
 export function StatusControl({ name, status, change }: {
   name: string; status?: {name: string; turns?: number}; change: (name: string, turns: number) => void;
 }) {

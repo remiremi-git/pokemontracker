@@ -15,7 +15,7 @@ type EncounterOrder<T extends Participant> = {
 
 export function effectiveSpeed(mon: Participant) {
   const stage = mon.stageModifiers?.Speed ?? 0;
-  const speed = Math.floor((mon.totalStats?.Speed ?? 0) * (stage > 0 ? (2 + stage) / 2 : 2 / (2 - stage)));
+  const speed = Math.floor(Math.floor(mon.totalStats?.Speed ?? 0) * Math.max(2, 2 + stage) / Math.max(2, 2 - stage));
   return mon.status?.name === "Paralysis" ? Math.floor(speed / 2) : speed;
 }
 

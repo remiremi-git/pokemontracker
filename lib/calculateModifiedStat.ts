@@ -1,6 +1,4 @@
 export function calculateModifiedStat(base: number, stage: number) {
-    if (stage === 0) return base;
-    const multiplier = Math.max(2, 2 + stage) / Math.max(2, 2 - stage);
-    return Math.floor(base * multiplier);
-  }
-  
+  const whole = Math.floor(base);
+  return Math.floor(whole * Math.max(2, 2 + stage) / Math.max(2, 2 - stage));
+}

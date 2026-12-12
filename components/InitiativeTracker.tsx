@@ -9,7 +9,6 @@ import PriorityModal from "./modals/PriorityModal";
 import NextTurnOverrideModal from "./modals/NextTurnOverrideModal";
 import { getNextTurnOptions } from "@/lib/getNextTurnOptions";
 import EditCombatantModal from "@/components/modals/EditCombatantModal";
-import StatStageModifierModal from "@/components/modals/StatStageModifierModal";
 import DirectDamageModal from "@/components/modals/DirectDamageModal";
 import DamageCalculatorModal from "@/components/modals/DamageCalculatorModal";
 import SettingsModal from "./modals/SettingsModal";
@@ -404,8 +403,6 @@ export default function InitiativeTracker() {
   const setDamageTargetIndex = (idx: number | null) => setDamageTargetId(idx === null ? null : combatants[idx]?.uid ?? null);
 
   // ========== Stat Modifier State ==========
-  const [selectedStat, setSelectedStat] = useState<string | null>(null);
-  const [selectedCombatantId, setSelectedCombatantId] = useState<string | null>(null);
 
   // secondary status modal
   const [secondaryStatusModalId, setSecondaryStatusModalId] = useState<string | null>(null);
@@ -943,10 +940,10 @@ export default function InitiativeTracker() {
     );
   }
 
-  function adjustStage(combatantIndex: number, stat: string, delta: number) {
+  function adjustStage(uid: string, stat: string, delta: number) {
     setAppState((prev) => {
-      const updatedCombatants = prev.combatants.map((combatant, idx) => {
-        if (idx !== combatantIndex) return combatant;
+      const updatedCombatants = prev.combatants.map((combatant) => {
+        if (combatant.uid !== uid) return combatant;
 
         const oldStage = combatant.stageModifiers?.[stat] ?? 0;
         const newStage = Math.max(-6, Math.min(6, oldStage + delta));
@@ -1048,14 +1045,6 @@ export default function InitiativeTracker() {
     },
   };
 
-  const selectedCombatantIndex =
-    selectedCombatantId === null
-      ? null
-      : combatants.findIndex((c) => c?.uid === selectedCombatantId);
-  const selectedCombatant =
-    selectedCombatantIndex !== null && selectedCombatantIndex >= 0
-      ? combatants[selectedCombatantIndex]
-      : null;
 
   return (
     <div className="battle-console dark">
@@ -1172,7 +1161,7 @@ export default function InitiativeTracker() {
           if(checked) taken.add(index); else taken.delete(index);
           return {...prev, turnsTakenThisRound:[...taken]};
         })}
-        stage={(id,stat)=>{setSelectedCombatantId(id);setSelectedStat(stat);}}
+        stage={adjustStage}
         status={handleStatusChange} volatile={openStatusModal} remove={setRemoveIndex}
         swap={i=>{setSwappingCombatantIndex(i);setDrawerState("full");}}
         reservePanel={<ReservePanel
@@ -1338,18 +1327,6 @@ export default function InitiativeTracker() {
         />
       )}
 
-      {/* Stat Stage Modifier Modal */}
-      <StatStageModifierModal
-        isOpen={selectedStat !== null && selectedCombatantIndex !== null && selectedCombatantIndex >= 0}
-        selectedStat={selectedStat}
-        combatantIndex={selectedCombatantIndex}
-        combatant={selectedCombatant}
-        onClose={() => {
-          setSelectedStat(null);
-          setSelectedCombatantId(null);
-        }}
-        adjustStage={adjustStage}
-      />
 
       {/* Direct Damage Modal */}
       {damageTargetIndex !== null && (

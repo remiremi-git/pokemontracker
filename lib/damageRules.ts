@@ -1,3 +1,5 @@
+import { calculateModifiedStat } from "./calculateModifiedStat";
+
 export type WeatherType =
   | "None"
   | "Rain"
@@ -30,20 +32,15 @@ function getModifiedStat(
     if (!isAttack && stage > 0) stage = 0;
   }
 
-  let modified =
-    stage === 0
-      ? base
-      : stage > 0
-      ? base * ((2 + stage) / 2)
-      : base * (2 / (2 - stage));
+  let modified = calculateModifiedStat(base, stage);
 
   // Attacker status modifiers
   if (!ignoreStatus) {
     if (attackerStatus === "Burn" && isAttack && statKey === "Attack") modified *= 0.5;
-    if (attackerStatus === "Frostbite" && !isAttack && statKey === "SpecialAttack") modified *= 0.5;
+    if (attackerStatus === "Frostbite" && isAttack && statKey === "SpecialAttack") modified *= 0.5;
   }
 
-  return modified;
+  return Math.floor(modified);
 }
 
 export const POKEMON_TYPES = [
@@ -172,15 +169,15 @@ export function explainDamage(attacker: any, defender: any, options: DamageOptio
   const stageD = defender?.stageModifiers?.[defKey] ?? 0;
 
   const attackerStatus = attacker?.status?.name ?? null;
-  const isAttack = statKey === "Attack";
 
-  const A = getModifiedStat(baseA, stageA, crit, isAttack, attackerStatus, statKey, ignoreStatus);
+
+  const A = getModifiedStat(baseA, stageA, crit, true, attackerStatus, statKey, ignoreStatus);
 
   let D = getModifiedStat(baseD, stageD, crit, false, null, defKey, false);
 
   // ✅ Weather defensive boosts (Special Defense only)
   const spDefWeather = getWeatherSpDefMultiplier(activeWeather, defender?.types ?? [], isPhysical);
-  D *= spDefWeather.mult;
+  D = Math.max(1, Math.floor(D * spDefWeather.mult));
 
   const level = attacker?.level ?? 1;
 

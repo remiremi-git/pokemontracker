@@ -1,14 +1,14 @@
-export default function computeDerivedStats(baseStats: any) {
-    const level = baseStats.level;
-  
-    return {
-      HP: Math.floor((baseStats.baseHP/10) * Math.pow((level/5) + 3, 1.2)),
-      maxHP: Math.floor((baseStats.baseHP/10) * Math.pow((level/5) + 3, 1.2)),
-      Speed: ((baseStats.baseSpeed/10) * (level/5)) + 10,
-      Attack: ((baseStats.baseAttack/10) * (level/5)) + 10,
-      Defense: ((baseStats.baseDefense/10) * (level/5)) + 10,
-      SpecialAttack: ((baseStats.baseSpAttack/10) * (level/5)) + 10,
-      SpecialDefense: ((baseStats.baseSpDefense/10) * (level/5)) + 10,
-    };
-  }
-  
+export default function computeDerivedStats(baseStats: {
+  level: number; baseHP: number; baseSpeed: number; baseAttack: number;
+  baseDefense: number; baseSpAttack: number; baseSpDefense: number;
+}) {
+  const {level} = baseStats;
+  const hp = Math.floor(baseStats.baseHP / 10 * (level / 5 + 3) ** 1.2);
+  const stat = (base: number) => 10 + Math.floor(base * level / 50);
+  return {
+    HP: hp, maxHP: hp,
+    Speed: stat(baseStats.baseSpeed), Attack: stat(baseStats.baseAttack),
+    Defense: stat(baseStats.baseDefense), SpecialAttack: stat(baseStats.baseSpAttack),
+    SpecialDefense: stat(baseStats.baseSpDefense),
+  };
+}

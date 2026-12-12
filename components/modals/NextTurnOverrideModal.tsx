@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { effectiveSpeed } from "@/lib/encounterOrder";
 import { Button } from "@/components/ui/button";
 import TurnDialog from "./TurnDialog";
 
@@ -42,19 +43,6 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
   // If somehow nothing is left, do not render
   if (availableIndices.length === 0) return null;
 
-  // 2️⃣ Helper: compute effective speed (with stage modifiers)
-  function getEffectiveSpeed(c: any) {
-    const stage = c.stageModifiers?.Speed ?? 0;
-    let modified = Math.floor(
-      c.totalStats.Speed *
-        (stage > 0 ? (2 + stage) / 2 : 2 / (2 - stage))
-    );
-    if (c.status?.name === "Paralysis") {
-      modified = Math.floor(modified / 2);
-    }
-    return modified;
-  }
-
   // 3️⃣ Determine selected index/text value for <select>
   const selectedIndex = chosen ?? suggested;
   const selectedValue = selectedIndex.toString();
@@ -81,7 +69,7 @@ const NextTurnOverrideModal: React.FC<NextTurnOverrideModalProps> = ({
       >
         {availableIndices.map((i) => {
           const c = combatants[i];
-          const effSpeed = getEffectiveSpeed(c);
+          const effSpeed = effectiveSpeed(c);
           const prio = c.priority ?? 0;
 
           return (

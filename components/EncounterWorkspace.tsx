@@ -5,7 +5,7 @@ import { useAllMoves } from "@/lib/useAllMoves";
 import DamageCalculator, { type WeatherState } from "./modals/DamageCalculatorModal";
 import { renderTextWithLinks } from "./modals/MoveDetailsModal";
 
-import { Points, TypeBadges, AbilityEffect, StatusControl } from "./ParticipantControls";
+import { EditablePoints, TypeBadges, AbilityEffect, StatusControl } from "./ParticipantControls";
 import { calculateModifiedStat } from "@/lib/calculateModifiedStat";
 
 type Member = {
@@ -21,7 +21,7 @@ type Props = {
   damaged: number[]; round: number; next: () => void; reservePanel: React.ReactNode; reservesOpen: boolean;
   points: (index: number, kind: "HP" | "PP", value: number) => void;
   acted: (id: string, checked: boolean) => void; swap: (index: number) => void; remove: (index: number) => void;
-  stage: (id: string, stat: string) => void; status: (index: number, name: string, turns: number) => void;
+  stage: (id: string, stat: string, delta: number) => void; status: (index: number, name: string, turns: number) => void;
   volatile: (index: number) => void; weather: WeatherState; stabMultiplier: number; effectivityScaling: string;
   applyDamage: (hits: {index: number; damage: number}[]) => void;
   flash: (indices: number[]) => void; log: (entry: {title: string; lines: string[]}) => void;
@@ -35,14 +35,6 @@ function speedIndicator(member: Member) {
   if (speed >= Math.max(...others)) return " ↑";
   if (speed <= Math.min(...others)) return " ↓";
   return "";
-}
-
-function Health({ member }: { member: Member }) {
-  const hp = member.totalStats?.HP ?? 0;
-  const max = member.totalStats?.maxHP ?? 0;
-  const percent = max ? Math.min(100, Math.max(0, hp / max * 100)) : 0;
-  return <span className="health"><span>{hp} <small>/ {max} · {Math.round(percent)}%{member.isMinion && " · " + Math.ceil(percent / 25) + " minions"}</small></span>
-    <span className="hp-track"><i style={{width: percent + "%", backgroundColor: percent <= 25 ? "#ff977f" : undefined}} /></span></span>;
 }
 
 function Inspection({ member, index, ...props }: Props & {member: Member; index: number}) {
@@ -67,8 +59,9 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
     </header><div className="inspection-body">
       {moveName === null ? <>
         <div className="readouts">
-          <div><small>Health</small><Health member={member}/></div>
-          <div><small>Power points</small><strong>{member.totalStats?.PP ?? 0} <small>/ {member.totalStats?.maxPP ?? 0}</small></strong></div>
+          {(["HP","PP"] as const).map(kind => <div key={kind}><small>{kind === "HP" ? "Health" : "Power points"}</small>
+            <EditablePoints label={kind} name={member.name} value={member.totalStats[kind]} max={member.totalStats["max"+kind]}
+              minion={member.isMinion} change={value => props.points(index, kind, value)}/></div>)}
           <div><small>Speed</small><strong>{effectiveSpeed(member)}</strong></div>
         </div>
         <div className="section-label">Moves <span>{member.moves?.length ?? 0}</span></div>
@@ -82,8 +75,10 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         <div className="stat-grid">{["Speed","Attack","Defense","SpecialAttack","SpecialDefense","Accuracy","Evasion"].map(stat => {
           const stage = member.stageModifiers?.[stat] ?? 0;
           const value = stat === "Speed" ? effectiveSpeed(member) : calculateModifiedStat(member.totalStats?.[stat] ?? 0, stage);
-          return <button key={stat} aria-label={"Adjust " + stat + " for " + member.name}
-            onClick={() => props.stage(member.uid,stat)}>{stat.replace("Special","Sp. ")} <b>{["Accuracy","Evasion"].includes(stat) ? "" : value}</b> ({stage > 0 ? "+" : ""}{stage})</button>;
+          return <div className="stat-control" key={stat}><span>{stat.replace("Special","Sp. ")} <b>{["Accuracy","Evasion"].includes(stat) ? "" : value}</b></span>
+            <div><button disabled={stage <= -6} aria-label={"Decrease " + stat + " for " + member.name} onClick={() => props.stage(member.uid, stat, -1)}>−</button>
+            <output data-sign={Math.sign(stage)}>{stage > 0 ? "+" : ""}{stage}</output>
+            <button disabled={stage >= 6} aria-label={"Increase " + stat + " for " + member.name} onClick={() => props.stage(member.uid, stat, 1)}>+</button></div></div>;
         })}</div>
         <StatusControl name={member.name} status={member.status} change={(s,n) => props.status(index,s,n)}/>
         <button onClick={() => props.volatile(index)}>Volatile statuses{member.secondaryStatuses?.length ? " · " + member.secondaryStatuses.map(s=>s.name+" ("+(s.turns ?? "∞")+")").join(", ") : ""}</button>
@@ -92,18 +87,18 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
       </> : <>
         <div className="move-heading"><h3 tabIndex={-1} ref={moveHeading}>{moveName}</h3><button onClick={() => selectMove(null)}>Back to moves</button></div>
         {move ? <>
-          <details className="reference" open><summary>Move reference · {move.type} / {move.category}</summary>
-            <p>PP {move.ppCost ?? "—"} · {move.range}</p>
+          <details className="reference" open><summary>Move reference · {move.type} / {move.category}</summary><div className="reference-body">
+            <div className="move-meta">PP {move.ppCost ?? "—"} {renderTextWithLinks(move.range)}</div>
             {renderTextWithLinks(move.effect)}
             {[move.tier1, move.tier2, move.tier3].map((tier, i) => tier && <div key={i}><b>Tier {i + 1}</b>{renderTextWithLinks(tier)}</div>)}
-            {move.tags?.length > 0 && <p>{move.tags.join(" · ")}</p>}
-          </details>
-          {move.category.toLowerCase() !== "status" && <DamageCalculator isOpen embedded compact
+            {move.tags?.length > 0 && <div>{renderTextWithLinks(move.tags.join(" · "))}</div>}
+          </div></details>
+          <DamageCalculator isOpen embedded compact
             combatants={props.members} defaultAttackerId={member.uid} defaultMoveType={move.type} defaultMoveCategory={move.category}
             stabMultiplier={props.stabMultiplier} effectivityScaling={props.effectivityScaling} weather={props.weather}
             applyDamage={props.applyDamage} onFlashDamage={props.flash}
             onLogHistory={entry => { props.log({...entry, title: move.name}); setNotice(move.name + " applied."); selectMove(null); }}
-            onClose={() => selectMove(null)}/>}
+            onClose={() => selectMove(null)}/>
         </> : <p role="status">{loading ? "Loading moves…" : "Move reference unavailable."}
           {error && <button onClick={refreshMoves}>Retry catalog</button>}</p>}
       </>}
@@ -127,11 +122,13 @@ export default function EncounterWorkspace(props: Props) {
       <div className="roster-tools"><button onClick={props.add}><Plus size={14}/> Add Combatant</button>
         <button onClick={props.reserves}><Layers3 size={14}/> Reserves {props.reserveCount}</button></div>
       {members.length ? <>
-        <div className="order-row column-labels"><span>Acted</span><span>Combatant</span><span>HP</span><span>PP</span><span>SPD</span></div>
+        <div className="order-row column-labels"><span>Acted</span><span>Combatant</span><span>HP</span><span>SPD</span></div>
         {members.map((m,i) => <div key={m.uid} className="order-row member-row" data-damaged={props.damaged.includes(i)} data-selected={m.uid===selected?.uid} data-active={i===activeIndex}>
           <input type="checkbox" aria-label={"Acted · " + m.name} disabled={!props.round} checked={taken.includes(i)} onChange={e=>props.acted(m.uid,e.target.checked)}/>
-          <button className="member-name" aria-pressed={m.uid===selected?.uid} onClick={()=>inspect(m.uid)}><b>{m.name}</b><small>{i===activeIndex ? "Active turn" : taken.includes(i) ? "Acted" : props.trainerName(m.trainerId ?? "")}{m.priority ? " · Priority" : ""}{m.status && " · "+m.status.name}{m.isBoss && " · Boss"}</small></button>
-          {(["HP","PP"] as const).map(kind=><Points key={kind} label={kind} name={m.name} value={m.totalStats[kind]} max={m.totalStats["max"+kind]} change={n=>props.points(i,kind,n)}/>)}
+          <button className="member-name" aria-pressed={m.uid===selected?.uid} onClick={()=>inspect(m.uid)}><b>{m.name}</b><small>{i===activeIndex ? "Active turn" : taken.includes(i) ? "Acted" : props.trainerName(m.trainerId ?? "")}{m.priority ? " · Priority" : ""}{m.isBoss && " · Boss"}</small>
+            <span className="row-statuses">{[m.status, ...(m.secondaryStatuses ?? [])].filter(s => s?.name).map(s =>
+              <span key={s!.name}>{s!.name}{s!.turns != null && " · " + s!.turns}</span>)}</span></button>
+          <EditablePoints label="HP" name={m.name} value={m.totalStats.HP} max={m.totalStats.maxHP} change={n => props.points(i, "HP", n)}/>
           <span className="speed">{effectiveSpeed(m)}{speedIndicator(m)}{members.some(other=>other.uid!==m.uid && effectiveSpeed(other)===effectiveSpeed(m)) && <small>tie</small>}</span>
         </div>)}
       </> : <div className="empty-roster"><h2>No combatants yet</h2><p>Add a combatant or bring one in from reserves.</p></div>}
