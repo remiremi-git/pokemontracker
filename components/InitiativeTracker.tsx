@@ -10,6 +10,9 @@ import { ConsoleDialog, DialogHeading } from "./modals/ConsoleDialog";
 import TurnDialog from "./modals/TurnDialog";
 import { OpenReferenceLibrary } from "./references/OpenReferenceLibrary";
 import { ReferenceLibrary } from "./references/ReferenceLibrary";
+import { Undo2 } from "lucide-react";
+import { UndoPreview, useCombatUndo } from "./CombatUndo";
+import { reverseBattle } from "@/lib/combatUndo";
 import EncounterWorkspace from "./EncounterWorkspace";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
@@ -358,11 +361,18 @@ export default function InitiativeTracker() {
   
 
   // ✅ NEW: campaign persistence hook
+  const [undoBoundary, resetUndo] = React.useReducer((n:number)=>n+1, 0);
+  const reminderGeneration = React.useRef(0);
+  const undo = useCombatUndo(appState, undoBoundary, getTrainerNameById);
   const campaign = useCampaignPersistence<AppState>({
     initialState,
     state: appState,
     restoreState: restoreCampaignState,
-    setState: setAppState,
+    setState: next => {
+      reminderGeneration.current++;
+      resetUndo();
+      setAppState(next);
+    },
   });
 
   const [notices, setNotices] = useState<AbilityNotice[]>([]);
@@ -371,8 +381,9 @@ export default function InitiativeTracker() {
   function remind(holder: AbilityHolder | undefined, category: string, trigger: string) {
     if (!holder?.ability) return;
     const campaignId = campaign.getActiveCampaignId();
+    const generation = reminderGeneration.current;
     void abilityCatalog.load().then(({items}) => {
-      if (campaignId !== campaign.getActiveCampaignId()) return;
+      if (generation !== reminderGeneration.current || campaignId !== campaign.getActiveCampaignId()) return;
       const notice = abilityNotice(items, holder, [category], trigger);
       if (notice) setNotices(previous => [...previous, notice]);
     });
@@ -818,6 +829,7 @@ export default function InitiativeTracker() {
   }
 
   function purgeUnassignedPokemon() {
+    resetUndo();
     setCombatants((prev) => prev.filter((c) => !!c.trainerId));
     setNoncombatants((prev) => prev.filter((c) => !!c.trainerId));
   }
@@ -923,6 +935,7 @@ export default function InitiativeTracker() {
     if (campaign.getActiveCampaignId() !== campaignId) {
       throw new Error("The campaign changed during sync. Sync again in the intended campaign.");
     }
+    resetUndo();
     setAppState(previous => {
       if (campaign.getActiveCampaignId() !== campaignId) return previous;
       const merged = mergeNotionRoster(previous, records, name => pokemonByName.get(name), getSpeciesName, natureMap);
@@ -1090,6 +1103,10 @@ export default function InitiativeTracker() {
         <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker <span className="campaign-name">{campaign.campaigns.find(c => c.id === campaign.activeId)?.name}</span></div>
         {syncProgress && <span role="status" className="text-sm">{syncProgress}</span>}
         <nav aria-label="Encounter tools" className="utility-nav">
+          <button className="undo-action" aria-keyshortcuts="Z" disabled={!undo.open} onClick={undo.open}
+            title={undo.open ? "Preview undo (Z)" : "No action to undo in this session"}>
+            <Undo2 size={15} aria-hidden/> Undo <kbd aria-hidden>Z</kbd>
+          </button>
           <OpenReferenceLibrary/>
           <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
           <button onClick={() => setShowHistory(true)}>History</button>
@@ -1188,7 +1205,20 @@ export default function InitiativeTracker() {
         </div>
       </details>
 
-      <EncounterWorkspace key={campaign.activeId} damaged={damageFlashIndices}
+      {undo.preview && <UndoPreview changes={undo.preview.changes} cancel={undo.close} confirm={()=>{
+        const step = undo.preview;
+        if (!step) return;
+        reminderGeneration.current++;
+        resetUndo();
+        setNotices([]);
+        setDamageFlashIndices([]);
+        setPrioritySelections({});
+        setAppState(current=>{
+          const restored = reverseBattle(current,step.after,step.before);
+          return restored === current ? current : {...restored, swappingCombatantIndex:null};
+        });
+      }}/>}
+      <EncounterWorkspace undo={undo.open} key={campaign.activeId} damaged={damageFlashIndices}
         members={combatants} activeIndex={activeIndex} taken={turnsTakenThisRound} reserveCount={noncombatants.length}
         trainerName={getTrainerNameById} add={() => setShowAddModal(true)} reserves={() => setDrawerState("full")}
         edit={editParticipant} duplicate={duplicateParticipant} trainers={trainers} addTrainer={addTrainer} directDamage={setDamageTargetIndex} round={round} next={round ? openNextTurn : beginBattle} reservesOpen={drawerState !== "closed"}

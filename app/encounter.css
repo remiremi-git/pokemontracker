@@ -234,3 +234,13 @@
 .reference-stats dt {color:var(--muted-text);font-size:12px}
 .reference-search input,.reference-search select {padding:5px 8px;border:1px solid var(--line)}
 @media(max-width:760px) {.reference-split {grid-template-columns:1fr}}
+
+.utility-nav .undo-action {display:inline-flex;align-items:center;gap:5px;color:var(--signal)}
+.utility-nav .undo-action:disabled {color:#84949e;cursor:default;text-decoration:none}
+.undo-changes {overflow:auto;max-height:55vh;border:1px solid #334553;border-radius:10px;margin:16px 0}
+.undo-changes table {width:100%;table-layout:fixed;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+.undo-changes th,.undo-changes td {padding:10px 14px;overflow-wrap:anywhere;white-space:pre-line;vertical-align:top}
+.undo-changes thead {position:sticky;top:0;background:#20313e;color:#e2edf1}
+.undo-changes tbody tr {border-top:1px solid #30424e}
+.undo-changes small {display:block;color:#adc1cd;font-weight:500}
+.undo-changes td:last-child {background:#123432;color:#83e8cd;font-weight:600}

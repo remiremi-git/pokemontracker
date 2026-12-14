@@ -19,6 +19,7 @@ type Member = {
   isBoss?: boolean; isMinion?: boolean; priority?: number;
 };
 type Props = {
+  undo?: ()=>void;
   members: Member[]; activeIndex: number; taken: number[]; reserveCount: number;
   trainerName: (id: string) => string; add: () => void; reserves: () => void;
   edit: (uid: string, patch: Record<string, unknown>) => void;
@@ -154,6 +155,7 @@ export default function EncounterWorkspace(props: Props) {
         (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable], .inline-editor'))) return;
       const key=event.key.toLowerCase();
       const actions:Record<string,(()=>void)|undefined>={
+        z:props.undo,
         w:members.length && !props.reservesOpen ? props.next : undefined,
         a:!props.reservesOpen ? props.add : undefined,
         r:props.reservesOpen ? undefined : props.reserves,
