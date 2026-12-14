@@ -117,6 +117,7 @@ export interface CampaignStore<TState> {
 }
 
 export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState> {
+  const loaded = new Map<CampaignId, string>();
   return {
     list() {
       return readIndex();
@@ -156,13 +157,19 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
       if (!raw) throw new Error(`Campaign not found: ${id}`);
       const record = readCampaignRecord<TState>(raw);
       if (!record) throw new Error("Campaign data could not be read. Export it from Campaigns to keep a copy.");
+      loaded.set(id, raw);
       return record.state;
     },
 
     save(id, state) {
       if (!isBrowser()) return;
 
-      const existing = safeParse<CampaignRecord<TState>>(localStorage.getItem(CAMPAIGN_KEY(id)));
+      const raw = localStorage.getItem(CAMPAIGN_KEY(id));
+      const baseline = loaded.get(id);
+      const existing = safeParse<CampaignRecord<TState>>(raw);
+      if (baseline && baseline !== raw && JSON.stringify(safeParse<CampaignRecord<TState>>(baseline)?.state) !== JSON.stringify(existing?.state)) {
+        throw new Error("Another tab saved this campaign. Export your edits, then reload.");
+      }
       if (!existing) throw new Error(`Campaign not found: ${id}`);
 
       const meta: CampaignMeta = {
@@ -173,6 +180,7 @@ export function createLocalStorageCampaignStore<TState>(): CampaignStore<TState>
 
       const record: CampaignRecord<TState> = { meta, state };
       writeRecord(record);
+      loaded.set(id, JSON.stringify(record));
     },
 
     rename(id, name) {

@@ -90,3 +90,13 @@ test("a failed write preserves the saved record and can be retried", async (t) =
   store.save(id, latest);
   assert.deepEqual(await store.load(id), latest);
 });
+
+test("a stale tab cannot overwrite a newer encounter", t=>{
+  openStore(t);
+  const first=createLocalStorageCampaignStore(), second=createLocalStorageCampaignStore();
+  const id=first.create("Battle",{round:1});
+  first.load(id); second.load(id);
+  first.save(id,{round:2});
+  assert.throws(()=>second.save(id,{round:3}),/Another tab/);
+  assert.deepEqual(second.load(id),{round:2});
+});

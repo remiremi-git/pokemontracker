@@ -13,6 +13,7 @@ import { ReferenceLibrary } from "./references/ReferenceLibrary";
 import { Undo2, FolderOpen, History as HistoryIcon, Calculator, Settings2, HeartPulse, Flag, CloudSun } from "lucide-react";
 import { UndoPreview, useCombatUndo } from "./CombatUndo";
 import { reverseBattle } from "@/lib/combatUndo";
+import {resolveEndTurn} from "@/lib/endTurnEffects";
 import EncounterWorkspace from "./EncounterWorkspace";
 import RemoveCombatantModal from "@/components/modals/RemoveCombatantModal";
 import PriorityModal from "./modals/PriorityModal";
@@ -567,103 +568,7 @@ export default function InitiativeTracker() {
 
   function processEndOfTurnEffects() {
     remind(combatants[activeIndex], "On Turn End", "Turn end");
-    const damageLog: { name: string; amount: number; source: string }[] = [];
-
-    const updatedCombatants = combatants.map((c, i) => {
-      let newC = { ...c, totalStats: { ...c.totalStats } };
-
-      const maxHP = c.totalStats?.maxHP ?? 1;
-
-      // ---- Primary status end-of-turn handling (only active mon) ----
-      if (i === activeIndex && c.status) {
-        let turnsLeft = (c.status.turns ?? 1) - 1;
-
-        if (c.status.name === "Badly Poisoned") {
-          turnsLeft = (c.status.turns ?? 0) + 1;
-        }
-
-        if (["Burn", "Poison", "Frostbite"].includes(c.status.name)) {
-          const dmg = Math.floor(maxHP / 8);
-          const currentHP = newC.totalStats?.HP ?? 0;
-          newC.totalStats.HP = Math.max(0, currentHP - dmg);
-          damageLog.push({ name: c.name, amount: dmg, source: c.status.name });
-        }
-
-        if (c.status.name === "Badly Poisoned") {
-          const poisonTurns = turnsLeft;
-          const dmg = Math.floor((maxHP / 16) * poisonTurns);
-          const currentHP = newC.totalStats?.HP ?? 0;
-          newC.totalStats.HP = Math.max(0, currentHP - dmg);
-          damageLog.push({ name: c.name, amount: dmg, source: "Badly Poisoned" });
-        }
-
-        newC.status =
-          ["Badly Poisoned"].includes(c.status.name) || turnsLeft > 0
-            ? { ...c.status, turns: turnsLeft }
-            : null;
-      }
-
-      // ---- Secondary statuses end-of-turn handling (only active mon) ----
-      if (i === activeIndex && Array.isArray(c.secondaryStatuses)) {
-        const newSecondary = c.secondaryStatuses
-          .map((s: any) => {
-            let newS = { ...s };
-
-            if (s.name === "Cursed") {
-              const dmg = Math.floor(maxHP / 4);
-              const currentHP = newC.totalStats?.HP ?? 0;
-              newC.totalStats.HP = Math.max(0, currentHP - dmg);
-              damageLog.push({ name: c.name, amount: dmg, source: "Cursed" });
-            }
-
-            if (typeof s.turns === "number") {
-              newS.turns = s.turns - 1;
-            }
-
-            return newS;
-          })
-          .filter((s: any) => s.turns === undefined || s.turns > 0);
-
-        newC.secondaryStatuses = newSecondary;
-      }
-
-      // ✅ NEW: Weather chip damage (only active mon)
-      if (i === activeIndex) {
-        const w = weather ?? { type: "None", turnsRemaining: 0, isPermanent: false };
-        const types: string[] = Array.isArray(c.types) ? c.types : [];
-
-        if (w.type === "Hail") {
-          const isIce = types.includes("Ice");
-          if (!isIce) {
-            const dmg = Math.floor(maxHP / 16);
-            if (dmg > 0) {
-              const currentHP = newC.totalStats?.HP ?? 0;
-              newC.totalStats.HP = Math.max(0, currentHP - dmg);
-              damageLog.push({ name: c.name, amount: dmg, source: "Hail" });
-            }
-          }
-        }
-
-        if (w.type === "Sandstorm") {
-          const immune = types.includes("Rock") || types.includes("Ground") || types.includes("Steel");
-          if (!immune) {
-            const dmg = Math.floor(maxHP / 16);
-            if (dmg > 0) {
-              const currentHP = newC.totalStats?.HP ?? 0;
-              newC.totalStats.HP = Math.max(0, currentHP - dmg);
-              damageLog.push({ name: c.name, amount: dmg, source: "Sandstorm" });
-            }
-          }
-        }
-
-        // Fog: no effect
-        // Rain/Sun: handled in damage calculator only
-        // Strong Winds: handled in damage calculator only
-      }
-
-      return newC;
-    });
-
+    const {updatedCombatants, damageLog} = resolveEndTurn(combatants, activeIndex, weather);
     if (damageLog.length > 0) {
       setStatusDamageSummary(damageLog);
       setShowStatusDamageModal(true);

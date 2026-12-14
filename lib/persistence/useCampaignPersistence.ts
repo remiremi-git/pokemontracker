@@ -69,8 +69,8 @@ export function useCampaignPersistence<TState>({
       lastSaved.current = { id, state: currentState };
       setSaveError(null);
       return true;
-    } catch {
-      setSaveError("Could not save the latest changes. Retry or export the campaign from Campaigns.");
+    } catch (error) {
+      setSaveError(error instanceof Error && error.message.startsWith("Another tab") ? error.message : "Could not save the latest changes. Retry or export the campaign from Campaigns.");
       return false;
     }
   }, [refreshList, store]);
@@ -95,7 +95,7 @@ export function useCampaignPersistence<TState>({
   async function createCampaign(name: string) {
     if (!saveCurrentCampaign()) return;
     runAction(() => {
-      showCampaign(store.create(name, initialState));
+      showCampaign(store.create(name, current.current.id ? initialState : current.current.state));
       refreshList();
     }, "Failed to create campaign");
   }
@@ -155,7 +155,7 @@ export function useCampaignPersistence<TState>({
   }
 
   const readSavedState = useCallback((id: CampaignId) => {
-    try { return store.load(id); } catch { return null; }
+    try { return createLocalStorageCampaignStore<TState>().load(id); } catch { return null; }
   }, [store]);
 
   return {
