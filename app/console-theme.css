@@ -1,0 +1,158 @@
+.battle-console {
+  --panel:#132132; --line:#33495d; --signal:#86ebcb; --muted-text:#b0c3d7;
+  --well:#0d1929; --lift:#1c3044; --warning:#ffb5aa;
+  color-scheme:dark; accent-color:var(--signal); color:#edf6ff;
+  background:radial-gradient(ellipse at 12% -15%,#173e48,transparent 52%),
+    radial-gradient(ellipse at 92% 50%,#192942,transparent 57%),#09121f;
+  padding-inline:clamp(16px,2.5vw,48px);padding-bottom:16px;
+}
+.battle-console button:disabled {opacity:.65}
+.battle-console kbd {border:1px solid currentColor;border-radius:4px;padding:0 4px;line-height:1.35;font-family:var(--font-geist-mono)}
+.console-nav {min-height:56px;gap:8px}
+.brand {white-space:nowrap}
+.brand-mark {box-shadow:0 0 18px #86ebcb33}
+.brand .campaign-name {overflow:hidden;text-overflow:ellipsis;max-width:clamp(100px,14vw,220px)}
+.utility-nav {gap:2px;justify-content:flex-end;padding-block:5px}
+.utility-nav button,.participant-actions button,.turn-strip button {display:inline-flex;align-items:center;gap:5px}
+.utility-nav button {font-weight:530;padding:7px;border-radius:7px}
+.utility-nav button svg,.participant-actions svg {color:#99bad3}
+.utility-nav button:nth-last-child(2) svg {color:var(--signal)}
+.utility-nav button:last-child,.utility-nav button:last-child svg,.participant-actions button:last-child,.participant-actions button:last-child svg {color:var(--warning)}
+.utility-nav button:hover:not(:disabled) {background:var(--lift);text-decoration:none}
+.weather-bar {padding:8px 0}
+.weather-bar summary {display:flex;align-items:center;gap:7px;color:#cee3f4}
+.weather-bar summary::after {content:"⌄";color:var(--signal)}
+.weather-bar[open] summary::after {transform:rotate(180deg)}
+.weather-bar summary svg {color:#ffd397}
+.deck {border-radius:16px;box-shadow:0 14px 32px -18px #000a}
+.deck-title,.identity-head {background:linear-gradient(110deg,#204051,#1b2e44 63%,#192a40)}
+.turn-strip>div {display:flex;align-items:center;gap:14px;min-width:0}
+.turn-strip strong {font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.turn-strip small {border-right:1px solid #507080;padding-right:14px;text-transform:uppercase;letter-spacing:.07em;font-size:11px;white-space:nowrap}
+.turn-strip small b {font:700 19px var(--font-geist-mono);color:var(--signal);vertical-align:middle}
+.turn-strip button {white-space:nowrap;border-radius:8px}
+.turn-strip button:hover:not(:disabled) {background:#b2ffe5}
+.roster-tools {padding:8px 16px}
+.roster-tools button,.participant-actions button {background:#1c3044;border-color:#425a71}
+.column-labels {height:28px;background:var(--well)}
+.member-row {min-height:clamp(49px,6.5vh,62px);border-top-color:#273b50}
+.member-row input[type=checkbox] {width:16px;height:16px;cursor:pointer;justify-self:center}
+.member-row[data-acted=true] {background:#101c2b}
+.member-row[data-selected=true] {background:#203852;box-shadow:inset -4px 0 #8abdff}
+.member-row[data-active=true] {background:linear-gradient(90deg,#1b4447,#162e3c)}
+.member-row:hover {background-color:#20364d}
+.member-name {display:flex;align-items:center;gap:10px;padding:4px 0}
+.row-copy {min-width:0;line-height:1.3}
+.row-caption {display:flex;align-items:center;gap:2px 7px;flex-wrap:wrap}
+.row-statuses span {display:inline-flex;gap:3px;align-items:center;padding:1px 5px;border-radius:5px;background:#49382d;color:#ffe1b5}
+.row-statuses:empty {display:none}
+.species-icon {position:relative;display:inline-grid;place-items:center;flex:none;width:36px;aspect-ratio:1;border-radius:12px;color:var(--tint);background:linear-gradient(145deg,color-mix(in srgb,var(--tint) 24%,#102031),#101f30);border:1px solid color-mix(in srgb,var(--tint) 48%,#243d51);box-shadow:inset 0 -3px var(--accent-type)}
+.species-icon>svg {width:56%;height:56%}
+.species-icon img {width:100%;border-radius:inherit}
+.species-edit {position:relative}
+.species-edit>svg {position:absolute;right:-4px;bottom:-2px;border-radius:3px;background:var(--well);color:#d1e3ef}
+.species-edit:hover .species-icon {border-color:white}
+.species-edit .species-icon {width:50px;border-radius:15px}
+.member-row[data-fainted=true] .species-icon {filter:grayscale(1)}
+.member-row[data-fainted=true] .row-caption small {color:var(--warning)}
+.speed,.editable-points,.stat-control output {font-family:var(--font-geist-mono)}
+.hp-track {height:6px;max-width:90%;background:#3c5163}
+.hp-track i {border-radius:inherit}
+.editable-points:has([data-band=red]) button {color:#ffa39b}
+.editable-points:has([data-band=yellow]) button {color:#ffdb82}
+.identity-head {padding:10px 15px}
+.identity-head>.species-edit {float:left;margin-right:12px}
+.participant-identity {margin:0;gap:6px;min-height:35px}
+.participant-name {font-size:21px;min-width:0;overflow-wrap:anywhere}
+.participant-identity>.inline-field {font-size:13px;color:#cfdfeb}
+.participant-actions svg {width:13px;height:13px}
+.participant-actions button {font-size:12px;padding:4px 6px}
+.identity-head>.reference-link {font-size:13px}
+.tags .status-tag {background:#49382d;border-radius:4px;font-size:12px;padding:1px 6px;text-decoration:none}
+.inspection .readouts {margin-bottom:8px}
+.inspection .section-label {justify-content:space-between}
+.inspection .move-list {gap:5px 7px}
+.inspection .move-list button {background:var(--lift);padding:5px 9px;border-color:#38536b;border-radius:8px}
+.type-glyph {display:grid;place-items:center;width:23px;height:23px;border-radius:6px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.move-list .type-glyph svg {color:inherit}
+.inspection .move-list button small {display:inline;font-size:11px}
+.move-list button:hover:not(:disabled) {border-color:var(--signal);background:#224056}
+.inspection {container-type:inline-size}
+.inspection .stat-grid {grid-template-columns:repeat(7,minmax(0,1fr));margin-block:10px;align-items:stretch;gap:4px}
+.inspection .stat-control {background:var(--well);padding:5px 4px}
+.stat-control>span {font-size:11px;color:var(--muted-text)}
+.stat-control b {font-size:12px;color:#edf6ff}
+.stat-control button {min-width:21px;padding:1px}
+.stat-control output {border-radius:4px;min-width:1.6em}
+@container(max-width:590px) {
+  .inspection .stat-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .participant-actions {margin-left:0}
+}
+.status-controls {font-size:13px}
+.participant-advanced summary {color:#b9d9f4}
+.empty-roster {text-align:center;padding:38px 20px}
+.empty-roster svg {margin:0 auto 12px;color:var(--signal)}
+.empty-roster h2 {font-size:21px;color:#edf6ff}
+
+.console-dialog {border-color:#38566e;border-top-color:var(--signal);border-radius:16px;background:linear-gradient(155deg,#1b3043,var(--panel) 280px)}
+.console-dialog::backdrop {background:#070f1ec7;backdrop-filter:blur(3px)}
+.console-dialog-heading svg {box-sizing:content-box;border-radius:9px;background:#254453;padding:7px}
+.console-dialog[data-kind=confirm] .console-dialog-heading svg {color:var(--warning);background:#503339}
+.console-dialog :is(button[data-slot=button],.dialog-actions button),.console-dialog>button {background:#23394c;border-color:#486179;border-radius:8px}
+.console-dialog button:is(.primary,.bg-blue-600,.bg-green-500,.bg-green-600),.campaign-actions button:first-child,.panel-actions button:first-child {
+  color:#0c2b29;background:var(--signal);font-weight:650;border-color:transparent
+}
+.console-dialog button:is(.primary,.bg-blue-600,.bg-green-500,.bg-green-600):hover,.campaign-actions button:first-child:hover,.panel-actions button:first-child:hover {background:#b1ffe4;color:#0c2b29}
+.battle-console :is(.bg-red-50,[role=alert]) {background:#432b39;color:#ffbbb3;border-radius:7px;padding:8px}
+.console-dialog :is(.text-gray-400,.text-slate-400) {color:var(--muted-text)}
+.console-dialog .text-red-500 {color:var(--warning)}
+.console-dialog[data-kind=campaign] li {background:var(--well)}
+.console-dialog[data-kind=campaign] li:has(.rounded-full) {box-shadow:inset 3px 0 var(--signal)}
+.console-dialog[data-kind=campaign] label:focus-within {outline:2px solid var(--signal)}
+.battle-console :is(.roster-tools,.stat-control,.reserve-toolbar,.volatile-inline,.participant-actions) button:hover:not(:disabled) {background:#29465b;border-color:#7498b2}
+.reserve-member {background:#172c3e;border:1px solid var(--line);border-radius:10px;margin-top:8px;padding:8px 12px}
+.reserve-member header button:last-child {margin-left:auto}
+.reserve-group>details {font-size:13px;color:#b8cfe3}
+.reserve-toolbar {margin-block:5px}
+.reference-search input {flex:1}
+.reference-results .reference-link {text-align:left;width:100%;height:100%;padding:6px 10px;background:var(--lift);border:1px solid var(--line);border-radius:7px;font-size:14px;color:#e2f3ff;text-decoration:none}
+.reference-results .reference-link::after {content:"›" / "";float:right;color:var(--signal)}
+.reference-results .reference-link:hover {background:#264358;border-color:#7ba1b9}
+.reference-text {line-height:1.55}
+.reference-stats div {background:var(--well);border:1px solid var(--line);padding:8px 12px}
+.reference-stats dd {font-weight:650}
+.type-badges>span {color:#ffe2f5;background:#643d61;padding:0 4px;border-radius:3px;font-size:11px}
+.console-dialog .damage-form {padding:0;overflow:visible;background:none;border:0;max-height:none}
+.console-dialog .damage-form>div {max-height:calc(88dvh - 100px);padding:4px}
+.battle-console .damage-form .targets {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:none;padding:4px}
+.damage-form .targets label {border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--well);cursor:pointer;overflow-wrap:anywhere}
+.damage-form .targets label:has(:checked) {background:#184143;border-color:#67c6ad}
+.damage-form .bg-gray-800 {background:var(--well)}
+.damage-form .damage-actions {position:sticky;bottom:0;padding:10px 0;background:var(--panel);border-top:1px solid var(--line);z-index:1}
+.battle-console .damage-actions button:first-child {background:#ffb4a5;color:#341b21;font-weight:700}
+.damage-form :focus-visible {scroll-margin-block:65px}
+@media(prefers-reduced-motion:no-preference) {
+  .battle-console button {transition:color .14s,background-color .14s,border-color .14s}
+  .member-row[data-active=true] {animation:active-in .45s ease-out}
+  .hp-track i {transition:width .38s ease-out,background-color .32s}
+  .inspection .identity-head,.inspection .move-heading {animation:detail-in .2s ease-out}
+  .member-row[data-damaged=true] .editable-points {animation:hit .45s ease-out}
+}
+@keyframes active-in {from {box-shadow:inset 0 0 0 40px #86ebcb44}}
+@keyframes detail-in {from {opacity:.68;translate:0 -3px}}
+@keyframes hit {from {background:#993f4944;translate:0 -2px}}
+
+.battle-console .console-dialog button[data-slot=button] {height:auto;min-height:32px;white-space:normal}
+.console-dialog[data-kind=participant] h3.text-yellow-300 {color:var(--signal);font-size:15px}
+.console-dialog[data-kind=participant] label {color:#c8dbeb;font-size:14px}
+.console-dialog :is([data-slot=command],input:not([type=file]):not([type=checkbox]):not([cmdk-input])) {background:var(--well);box-shadow:inset 0 0 0 1px #44627b}
+.console-dialog [data-slot=command]:focus-within {outline:2px solid #91d8ff}
+.console-dialog [cmdk-item][data-selected=true] {background:#2d4b65;color:white}
+.console-dialog[data-kind=history] details.bg-gray-800 {background:var(--well);border-color:var(--line);border-radius:9px}
+.console-dialog[data-kind=history] details>summary {color:var(--signal)}
+.console-dialog button.bg-red-600 {color:var(--warning);border-color:#a86768}
+.battle-console [role=status]:not(:empty) {color:#b4e5ff}
+.damage-form .targets label:has(input[type=number]) {flex-wrap:wrap}
+.damage-form .targets input[type=checkbox] {flex:none}
+.battle-console input::placeholder {color:#a4b8cd;opacity:1}
+.battle-console button:disabled {cursor:not-allowed}

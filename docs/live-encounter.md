@@ -23,3 +23,9 @@ A ten-participant scenario with two damaged targets and a timed status informed 
 3. Reusable lineups save setup mainly for recurring encounters. A data prototype reset points and conditions with fresh participant IDs. Saved templates need rules for trainer links, Notion identities, versioning and starting conditions.
 
 Future field effects could use named durations and explicit turn or round timing. Alternate initiative formats would need separate rules for ties, swaps and completed turns. Both should share the same reversal and timer tests.
+
+## Milestone 6 · Visual polish
+
+Lineups and round recaps are deferred. The initiative roster marks the active turn in mint, the inspected row with a blue right edge, and fainted participants by name. A clock shows remaining participant turns. Badly Poisoned counts upward. Weather counts rounds. Motion follows the operating system preference.
+
+Choose the icon in participant details or a species reference to assign your own artwork. The browser stores a 128 px thumbnail per species and site in Cache Storage. No file is uploaded. The species name falls back to the participant name when unknown. Clearing site data or browser eviction removes icons. They are independent of campaigns, exports, Notion and combat undo. The default icon represents the first type with a lower edge in the second type's color.

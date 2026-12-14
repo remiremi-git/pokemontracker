@@ -1,4 +1,5 @@
 "use client";
+import { SpeciesIcon } from "../SpeciesIcon";
 import { ConfirmAction } from "../modals/ConsoleDialog";
 
 import React, { useMemo, useState, useEffect, useRef } from "react";
@@ -322,7 +323,7 @@ export default function ReservePanel(props: any) {
           </div></details>}</div>
           {!collapsed[key] && mons.map((mon:any)=>{
             const idx=getGlobalIndex(mon);
-            return <article key={getStableKey(mon)} className="reserve-member"><header><strong>{mon.name}</strong><TypeBadges types={mon.types}/>
+            return <article key={getStableKey(mon)} className="reserve-member"><header><SpeciesIcon name={mon.speciesName || mon.name} types={mon.types}/><strong>{mon.name}</strong><TypeBadges types={mon.types}/>
               <button aria-label={"Edit "+mon.name} onClick={()=>setEditingUid(mon.uid)}>Edit</button></header>
               <ReferenceButton kind="species" name={mon.speciesName || mon.name}>Species</ReferenceButton>
               {mon.ability && <AbilityEffect name={mon.ability}/>}

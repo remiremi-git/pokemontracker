@@ -5,6 +5,7 @@ import {useAllMoves} from "@/lib/useAllMoves";
 import {useAllAbilities} from "@/lib/useAllAbilities";
 import {abilityCatalog} from "@/lib/catalogClient";
 import {resolveStatusName, statusNotes, volatileStatuses} from "@/lib/referenceStatus";
+import { SpeciesIcon } from "../SpeciesIcon";
 import species from "@/data/pokemon_stats_genV.json";
 import {ConsoleDialog, DialogHeading} from "../modals/ConsoleDialog";
 import {ReferenceButton, ReferenceNavigation, type ReferenceKind, type ReferenceTarget} from "./ReferenceNavigation";
@@ -40,7 +41,7 @@ function ReferenceDetails({target}: {target:ReferenceTarget}) {
     species.find(entry=>normalize(entry.name)===normalize(target.name.split(" (")[0]));
   if (!entry) return <p>Species data is unavailable for {target.name}.</p>;
   return <div className="reference-content">
-    <ReferenceTypes types={entry.types}/>
+    <div className="reference-facts"><SpeciesIcon name={entry.name} types={entry.types} editable/><ReferenceTypes types={entry.types}/></div>
     <dl className="reference-stats">{Object.entries(entry.baseStats).map(([stat,value])=><div key={stat}>
       <dt>{statLabels[stat]}</dt><dd>{Math.round(value*10)}</dd>
     </div>)}</dl>

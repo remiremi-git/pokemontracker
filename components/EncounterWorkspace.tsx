@@ -2,7 +2,7 @@ import { InlineField, CombatantBuildFields, VolatileStatuses } from "./InlineCom
 import { useAllAbilities } from "@/lib/useAllAbilities";
 import { AbilityAtAction } from "@/components/AbilityNotice";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Layers3, Plus, Zap } from "lucide-react";
+import { ChevronRight, Layers3, Plus } from "lucide-react";
 import { effectiveSpeed } from "@/lib/encounterOrder";
 import { useAllMoves } from "@/lib/useAllMoves";
 import DamageCalculator, { type WeatherState } from "./modals/DamageCalculatorModal";
@@ -11,6 +11,9 @@ import { ReferenceButton } from "./references/ReferenceNavigation";
 
 import { EditablePoints, TypeBadges, AbilityEffect, StatusControl } from "./ParticipantControls";
 import { calculateModifiedStat } from "@/lib/calculateModifiedStat";
+
+import { SpeciesIcon, TypeGlyph } from "./SpeciesIcon";
+import { ArrowLeftRight, Crosshair, UserMinus, Clock3, TrendingUp, ScanSearch, Swords } from "lucide-react";
 
 type Member = {
   uid: string; name: string; speciesName?: string; item?: string; level?: number; trainerId?: string; types?: string[]; moves?: string[];
@@ -58,18 +61,19 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
     if (moveName) moveHeading.current?.focus({preventScroll:true});
     else lastMoveButton.current?.focus({preventScroll:true});
   }, [moveName]);
+  const moveTypes = new Map(moves.map(m=>[m.name.toLowerCase(),m.type]));
   const move = moves.find(entry => entry.name.toLowerCase() === moveName?.toLowerCase());
   const statuses = [member.status?.name, ...(member.secondaryStatuses ?? []).map(s => s.name)].filter((status): status is string => !!status);
   return <section className="deck inspection" data-move-open={moveName!==null} aria-label="Participant details">
-    <header className="identity-head">
+    <header className="identity-head"><SpeciesIcon name={member.speciesName || member.name} types={member.types} editable/>
       <div className="member-kicker">{index === props.activeIndex ? "Active turn" : "Inspecting"} <span>·</span> Lv. {member.level ?? "—"}</div>
       <div className="participant-identity"><div className="participant-name" role="heading" aria-level={2}><InlineField label="Name" value={member.name} save={name=>{if(name)save({name});}}/></div>
       <InlineField label="Trainer" value={props.trainers.find(t=>t.id===member.trainerId)?.name ?? ""} display={props.trainers.find(t=>t.id===member.trainerId)?.name ?? "Unassigned"} choices={props.trainers.map(t=>t.name)}
         save={name=>{const trainer=props.trainers.find(t=>t.name===name);save({trainerId:trainer?.id ?? (name ? props.addTrainer(name) : null)});}}/>
       <div className="participant-actions">
-        <button onClick={()=>props.swap(index)}>Swap</button>
-        <button onClick={()=>props.directDamage(index)} aria-keyshortcuts="D">Direct damage</button>
-        <button onClick={()=>props.remove(index)}>Remove</button>
+        <button onClick={()=>props.swap(index)}><ArrowLeftRight/>Swap</button>
+        <button onClick={()=>props.directDamage(index)} aria-keyshortcuts="D"><Crosshair/>Direct damage</button>
+        <button onClick={()=>props.remove(index)}><UserMinus/>Remove</button>
       </div></div><ReferenceButton kind="species" name={member.speciesName || member.name}>{member.speciesName && member.speciesName !== member.name ? member.speciesName : "Species"}</ReferenceButton>
       <div className="tags"><TypeBadges types={member.types}/>
         {member.isBoss && <span>Boss</span>}{member.isMinion && <span>Minion</span>}
@@ -86,8 +90,8 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         <div className="move-list">{member.moves?.length ? member.moves.map(name =>
           editingMoves ? <button key={name} aria-label={"Remove move "+name} onClick={()=>save({moves:member.moves?.filter(move=>move!==name)})}>{name} ×</button> :
           <button key={name} ref={node => { if (node && node.dataset.move === lastMoveButton.current?.dataset.move) lastMoveButton.current = node; }} data-move={name}
-            onClick={event => { lastMoveButton.current = event.currentTarget; setNotice(""); selectMove(name); }}><Zap size={16}/><b>{name}</b>
-            <small>{moves.find(m => m.name.toLowerCase() === name.toLowerCase())?.type}</small><ChevronRight size={15}/></button>
+            onClick={event => { lastMoveButton.current = event.currentTarget; setNotice(""); selectMove(name); }}><TypeGlyph type={moveTypes.get(name.toLowerCase())}/><b>{name}</b>
+            <small>{moveTypes.get(name.toLowerCase())}</small><ChevronRight size={15}/></button>
         ) : <p>No moves assigned.</p>}</div>
         {editingMoves && <InlineField label="Move" value="" choices={moves.filter(move=>!member.moves?.includes(move.name)).map(move=>move.name)}
           save={name=>{const move=moves.find(entry=>entry.name.toLowerCase()===name.toLowerCase());if(move && !member.moves?.includes(move.name))save({moves:[...(member.moves ?? []),move.name]});}}/>}
@@ -98,7 +102,7 @@ function Inspection({ member, index, ...props }: Props & {member: Member; index:
         <div className="stat-grid">{["Speed","Attack","Defense","SpecialAttack","SpecialDefense","Accuracy","Evasion"].map(stat => {
           const stage = member.stageModifiers?.[stat] ?? 0;
           const value = stat === "Speed" ? effectiveSpeed(member) : calculateModifiedStat(member.totalStats?.[stat] ?? 0, stage);
-          return <div className="stat-control" key={stat}><span>{stat.replace("Special","Sp. ")} <b>{["Accuracy","Evasion"].includes(stat) ? "" : value}</b></span>
+          return <div className="stat-control" key={stat}><span>{stat === "SpecialDefense" ? "Sp. Def" : stat === "SpecialAttack" ? "Sp. Atk" : stat} <b>{["Accuracy","Evasion"].includes(stat) ? "" : value}</b></span>
             <div><button disabled={stage <= -6} aria-label={"Decrease " + stat + " for " + member.name} onClick={() => props.stage(member.uid, stat, -1)}>−</button>
             <output data-sign={Math.sign(stage)}>{stage > 0 ? "+" : ""}{stage}</output>
             <button disabled={stage >= 6} aria-label={"Increase " + stat + " for " + member.name} onClick={() => props.stage(member.uid, stat, 1)}>+</button></div></div>;
@@ -169,28 +173,30 @@ export default function EncounterWorkspace(props: Props) {
   },[props,members,selected]);
   return <div className="encounter-grid">
     <section ref={rosterRef} className="deck roster" aria-label="Initiative roster">
-      <header className="deck-title turn-strip"><div><small>Round {props.round}</small><strong>{members[activeIndex]?.name ?? "Preparing encounter"}</strong></div>
-        <button disabled={!members.length} aria-keyshortcuts="W" onClick={props.next}>{props.round ? "Next Turn" : "Begin Battle"} <kbd aria-hidden>W</kbd></button></header>
+      <header className="deck-title turn-strip"><div><small>Round <b>{props.round}</b></small><strong>{members[activeIndex]?.name ?? "Preparing encounter"}</strong></div>
+        <button disabled={!members.length} aria-keyshortcuts="W" onClick={props.next}>{props.round ? "Next Turn" : "Begin Battle"} <kbd aria-hidden>W</kbd><ChevronRight aria-hidden size={16}/></button></header>
       {props.reservePanel}
       {!props.reservesOpen && <>
       <div className="roster-tools"><button onClick={props.add} aria-keyshortcuts="A"><Plus size={14}/> Add Combatant <kbd aria-hidden>A</kbd></button>
         <button onClick={props.reserves} aria-keyshortcuts="R"><Layers3 size={14}/> Reserves {props.reserveCount} <kbd aria-hidden>R</kbd></button></div>
       {members.length ? <>
         <div className="order-row column-labels"><span>Acted</span><span>Combatant</span><span>HP</span><span>SPD</span></div>
-        {members.map((m,i) => <div key={m.uid} data-member-id={m.uid} className="order-row member-row" data-damaged={props.damaged.includes(i)} data-selected={m.uid===selected?.uid} data-active={i===activeIndex}>
+        {members.map((m,i) => <div key={m.uid} data-member-id={m.uid} className="order-row member-row" data-fainted={m.totalStats.HP <= 0} data-acted={taken.includes(i)} data-damaged={props.damaged.includes(i)} data-selected={m.uid===selected?.uid} data-active={i===activeIndex}>
           <input type="checkbox" aria-label={"Acted · " + m.name} disabled={!props.round} checked={taken.includes(i)} onChange={e=>props.acted(m.uid,e.target.checked)}/>
-          <button className="member-name" aria-pressed={m.uid===selected?.uid} onClick={()=>inspect(m.uid)}><b>{m.name}</b><small>{i===activeIndex ? "Active turn" : taken.includes(i) ? "Acted" : props.trainerName(m.trainerId ?? "")}{m.priority ? " · Priority" : ""}{m.isBoss && " · Boss"}</small>
+          <button className="member-name" aria-pressed={m.uid===selected?.uid} onClick={()=>inspect(m.uid)}><SpeciesIcon name={m.speciesName || m.name} types={m.types}/><span className="row-copy"><b>{m.name}</b><span className="row-caption"><small>{m.totalStats.HP<=0 && "Fainted · "}{i===activeIndex ? "Active turn" : taken.includes(i) ? "Acted" : props.trainerName(m.trainerId ?? "")}{m.priority ? " · Priority" : ""}{m.isBoss && " · Boss"}</small>
             <span className="row-statuses">{[m.status, ...(m.secondaryStatuses ?? [])].filter(s => s?.name).map(s =>
-              <span key={s!.name}>{s!.name}{s!.turns != null && " · " + s!.turns}</span>)}</span></button>
+              <span key={s!.name} title={s!.name==="Badly Poisoned" ? "Poison counter increases at turn end" : s!.turns!=null ? "Remaining turns for "+m.name : s===m.status?"Expires at turn end":"No timer"}>
+                {s!.name}{s!.name==="Badly Poisoned" ? <><TrendingUp size={11} aria-label="counter"/>{s!.turns??0}</>
+                  : (s!.turns!=null || s===m.status) && <><Clock3 size={11} aria-label="turns left"/>{s!.turns??1}</>}</span>)}</span></span></span></button>
           <EditablePoints label="HP" name={m.name} value={m.totalStats.HP} max={m.totalStats.maxHP} change={n => props.points(i, "HP", n)}/>
           <span className="speed">{effectiveSpeed(m)}{speedIndicator(m)}{members.some(other=>other.uid!==m.uid && effectiveSpeed(other)===effectiveSpeed(m)) && <small>tie</small>}</span>
         </div>)}
-      </> : <div className="empty-roster"><h2>No combatants yet</h2><p>Add a combatant or bring one in from reserves.</p></div>}
+      </> : <div className="empty-roster"><Swords size={28}/><h2>No combatants yet</h2><p>Add a combatant or bring one in from reserves.</p></div>}
       </>}
     </section>
     {selected ? <Inspection key={JSON.stringify([selected.uid, activeUid, props.round])} {...props} member={selected} index={members.indexOf(selected)}/>
       : <section className="deck inspection">
-        <p className="empty-roster">Select a combatant to inspect its moves and stats.</p></section>}
+        <p className="empty-roster"><ScanSearch size={28}/>Select a combatant to inspect its moves and stats.</p></section>}
   </div>;
 }
 

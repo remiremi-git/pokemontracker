@@ -10,7 +10,7 @@ import { ConsoleDialog, DialogHeading } from "./modals/ConsoleDialog";
 import TurnDialog from "./modals/TurnDialog";
 import { OpenReferenceLibrary } from "./references/OpenReferenceLibrary";
 import { ReferenceLibrary } from "./references/ReferenceLibrary";
-import { Undo2 } from "lucide-react";
+import { Undo2, FolderOpen, History as HistoryIcon, Calculator, Settings2, HeartPulse, Flag, CloudSun } from "lucide-react";
 import { UndoPreview, useCombatUndo } from "./CombatUndo";
 import { reverseBattle } from "@/lib/combatUndo";
 import EncounterWorkspace from "./EncounterWorkspace";
@@ -1100,7 +1100,7 @@ export default function InitiativeTracker() {
   return (
     <div className="battle-console dark"><ReferenceLibrary>
       <header className="console-nav">
-        <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker <span className="campaign-name">{campaign.campaigns.find(c => c.id === campaign.activeId)?.name}</span></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true"/> Pokémon Tracker <span className="campaign-name" title={campaign.campaigns.find(c => c.id === campaign.activeId)?.name ?? "Choose a campaign to save changes"}>{campaign.campaigns.find(c => c.id === campaign.activeId)?.name ?? "Unsaved encounter"}</span></div>
         {syncProgress && <span role="status" className="text-sm">{syncProgress}</span>}
         <nav aria-label="Encounter tools" className="utility-nav">
           <button className="undo-action" aria-keyshortcuts="Z" disabled={!undo.open} onClick={undo.open}
@@ -1108,11 +1108,11 @@ export default function InitiativeTracker() {
             <Undo2 size={15} aria-hidden/> Undo <kbd aria-hidden>Z</kbd>
           </button>
           <OpenReferenceLibrary/>
-          <button onClick={() => setCampaignModalOpen(true)}>Campaigns…</button>
-          <button onClick={() => setShowHistory(true)}>History</button>
-          <button onClick={() => setShowDamageModal(true)}>Damage Calculator</button>
-          <button onClick={() => setShowSettings(true)}>Settings</button>
-          <button onClick={healAllCombatants}>Heal All</button><button onClick={endCombat}>End Combat</button>
+          <button onClick={() => setCampaignModalOpen(true)}><FolderOpen size={15} aria-hidden/>Campaigns…</button>
+          <button onClick={() => setShowHistory(true)}><HistoryIcon size={15} aria-hidden/>History</button>
+          <button onClick={() => setShowDamageModal(true)}><Calculator size={15} aria-hidden/>Damage Calculator</button>
+          <button onClick={() => setShowSettings(true)}><Settings2 size={15} aria-hidden/>Settings</button>
+          <button onClick={healAllCombatants}><HeartPulse size={15} aria-hidden/>Heal All</button><button onClick={endCombat}><Flag size={15} aria-hidden/>End Combat</button>
         </nav>
       </header>
       {campaign.isHydrating && <div role="status">Loading campaign…</div>}
@@ -1125,7 +1125,7 @@ export default function InitiativeTracker() {
         </div>
       ) : null}
 
-      <details className="weather-bar"><summary>Field conditions · {weather.type}{weather.type !== "None" && (weather.isPermanent ? " · Permanent" : " · " + weather.turnsRemaining + " turns")}</summary>
+      <details className="weather-bar"><summary><CloudSun size={16}/>Field conditions · {weather.type}{weather.type !== "None" && (weather.isPermanent ? " · Permanent" : " · " + weather.turnsRemaining + (weather.turnsRemaining === 1 ? " round" : " rounds"))}</summary>
         <div className="ml-auto flex items-center gap-3 bg-black/20 border border-white/20 rounded px-3 py-2">
           <div className="text-white text-sm font-semibold">Weather</div>
 
@@ -1184,8 +1184,8 @@ export default function InitiativeTracker() {
           </label>
 
           <div className="flex items-center gap-2">
-            <span className="text-white text-sm">Turns</span>
-            <input
+            <span className="text-white text-sm">Rounds</span>
+            <input aria-label="Weather rounds remaining"
               type="number"
               className="w-16 text-center bg-gray-700 border rounded p-1 text-white"
               value={weather.turnsRemaining}

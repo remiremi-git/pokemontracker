@@ -119,7 +119,7 @@ export default function CampaignPickerModal({
             <input
               type="file"
               accept="application/json"
-              className="hidden"
+              className="sr-only" aria-label="Import campaign"
               onChange={async (e) => {
                 const input = e.currentTarget;
                 const file = input.files?.[0];

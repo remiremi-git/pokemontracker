@@ -106,6 +106,7 @@ const formatWeightImperial = (weightKg?: number | null) => {
 
 
 
+  const [nameTouched, touchName] = useState(false);
   const [name, setName] = useState("");
   const [level, setLevel] = useState(5);
   const defaultBaseStats = {
@@ -386,10 +387,11 @@ const newHP = Math.min(priorHP, maxHP);
               <input
                 type="text"
                 className="w-full bg-gray-700 text-white p-1 rounded text-center"
+                aria-label="Name" onBlur={()=>touchName(true)}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              {!isNameValid && <p className="text-red-500 text-sm">A name is required.</p>}
+              {nameTouched && !isNameValid && <p className="text-red-500 text-sm">A name is required.</p>}
             </div>
 
             {/* Ability + Item */}

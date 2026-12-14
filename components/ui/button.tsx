@@ -49,7 +49,8 @@ function Button({
   return (
     <Comp
       data-slot="button"
-      className="bg-yellow-500 hover:bg-yellow-400 text-black font-bold px-6 py-2 rounded-lg shadow-md border-b-4 border-yellow-700"
+      data-variant={variant}
+      className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />
   )

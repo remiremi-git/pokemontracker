@@ -321,7 +321,7 @@ export default function DamageCalculatorModal({
 
   const controls = (
     <div
-      className={`${compact ? "compact-calc" : ""} bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden`}
+      className={`${compact ? "compact-calc" : ""} damage-form bg-gray-900 text-white border border-gray-500 rounded p-4 max-h-[85vh] overflow-hidden`}
     >
       <div className="overflow-y-auto pr-2 max-h-[calc(85vh-2rem)]">
         {/* Attacker */}

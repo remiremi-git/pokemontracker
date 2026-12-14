@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
+import { ConfirmAction, ConsoleDialog, DialogHeading } from "@/components/modals/ConsoleDialog";
 
 export type HistoryEntry = {
   id: string;
@@ -22,6 +22,7 @@ export default function HistoryModal({
   entries,
   onClear,
 }: HistoryModalProps) {
+  const [clearing, setClearing] = React.useState(false);
   if (!isOpen) return null;
 
 
@@ -60,7 +61,7 @@ export default function HistoryModal({
           <div className="flex items-center justify-between mb-3">
             <DialogHeading>History</DialogHeading>
             <div className="flex items-center gap-2">
-              <Button onClick={onClear} className="bg-gray-700 hover:bg-gray-600">
+              <Button onClick={()=>setClearing(true)} disabled={!entries.length} className="destructive">
                 Clear
               </Button>
               <Button onClick={onClose} className="bg-gray-700 hover:bg-gray-600">
@@ -110,6 +111,7 @@ export default function HistoryModal({
             )}
           </div>
         </div>
+      {clearing && <ConfirmAction title="Clear combat history?" message="All entries for this campaign will be removed. Undo cannot restore them." action="Clear history" onCancel={()=>setClearing(false)} onConfirm={()=>{onClear();setClearing(false);}}/>}
     </ConsoleDialog>
   );
 }
